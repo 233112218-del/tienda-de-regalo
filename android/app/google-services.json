@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "171706221015",
+    "project_id": "tienda-regalos-3c097",
+    "storage_bucket": "tienda-regalos-3c097.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:171706221015:android:24e52dde535fa54949cb92",
+        "android_client_info": {
+          "package_name": "com.example.tienda_regalos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhIVfS9f4lxYxbAEDAPHuvope3EFCDO_c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
