@@ -97,5 +97,14 @@ class ProductRepository {
       price: 780,
       imageAsset: _giftImage,
     ),
+    Product(
+      id: 'bufanda-larga',
+      name: 'Bufanda Larga',
+      category: 'Ropa',
+      description:
+          'Una bufanda elegante y larga que añade estilo a cualquier atuendo.',
+      price: 410,
+      imageAsset: 'assets/images/bufanda-larga.png',
+    ),
   ];
 }
