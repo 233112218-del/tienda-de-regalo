@@ -17,4 +17,9 @@ class FavoritesProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  void clear() {
+    _favoriteProductIds.clear();
+    notifyListeners();
+  }
 }

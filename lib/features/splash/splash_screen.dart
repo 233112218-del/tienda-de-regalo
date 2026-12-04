@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/polka_dot_background.dart';
 import '../../core/theme/app_theme.dart';
-import '../catalog/catalog_screen.dart';
+import '../auth/auth_gate.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -54,9 +54,7 @@ class SplashScreen extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => const CatalogScreen(),
-                        ),
+                        MaterialPageRoute(builder: (_) => const AuthGate()),
                       );
                     },
                     child: const Text('COMENZAR'),

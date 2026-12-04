@@ -6,6 +6,7 @@ class Product {
     required this.description,
     required this.price,
     required this.imageAsset,
+    this.active = true,
   });
 
   final String id;
@@ -14,6 +15,7 @@ class Product {
   final String description;
   final double price;
   final String imageAsset;
+  final bool active;
 
   factory Product.fromFirestore(String id, Map<String, dynamic> data) {
     final name = data['name'];
@@ -21,6 +23,7 @@ class Product {
     final description = data['description'];
     final price = data['price'];
     final image = data['imageUrl'] ?? data['imageAsset'];
+    final active = data['active'];
 
     if (name is! String ||
         category is! String ||
@@ -37,6 +40,7 @@ class Product {
       description: description,
       price: price.toDouble(),
       imageAsset: image as String? ?? 'assets/images/regalo_azul.png',
+      active: active is bool ? active : true,
     );
   }
 }

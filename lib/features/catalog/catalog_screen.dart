@@ -7,8 +7,11 @@ import '../../core/widgets/product_artwork.dart';
 import '../../features/cart/cart_provider.dart';
 import '../../models/product_model.dart';
 import '../../repositories/product_repository.dart';
+import '../admin/admin_panel_screen.dart';
+import '../auth/auth_provider.dart';
 import '../cart/cart_screen.dart';
 import '../favorites/favorites_provider.dart';
+import '../orders/my_orders_screen.dart';
 import '../product_detail/product_detail_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -60,16 +63,172 @@ class _CatalogScreenState extends State<CatalogScreen> {
         .push(MaterialPageRoute(builder: (_) => const CartScreen()));
   }
 
+  void _openAdminPanel() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const AdminPanelScreen()));
+  }
+
+  void _openMyOrders() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const MyOrdersScreen()));
+  }
+
+  Future<void> _signOut() async {
+    context.read<CartProvider>().clear();
+    context.read<FavoritesProvider>().clear();
+    await context.read<AuthProvider>().signOut();
+  }
+
+  void _openAccountMenu() {
+    final auth = context.read<AuthProvider>();
+    final user = auth.user;
+    if (user == null) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: AppColors.lightBlue.withValues(
+                      alpha: 0.3,
+                    ),
+                    child: Icon(
+                      user.isAdmin
+                          ? Icons.admin_panel_settings
+                          : Icons.person_outline,
+                      color: AppColors.navy,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.displayName,
+                          style: const TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (user.email.isNotEmpty)
+                          Text(
+                            user.email,
+                            style: const TextStyle(
+                              color: AppColors.blue,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: user.isAdmin
+                          ? AppColors.gold
+                          : AppColors.lightBlue.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.navy),
+                    ),
+                    child: Text(
+                      user.role.label,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 24),
+              if (user.isAdmin)
+                ListTile(
+                  leading: const Icon(
+                    Icons.admin_panel_settings_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: const Text('Panel de administrador'),
+                  subtitle: const Text('Gestionar productos y pedidos'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openAdminPanel();
+                  },
+                ),
+              ListTile(
+                leading: const Icon(
+                  Icons.receipt_long_outlined,
+                  color: AppColors.navy,
+                ),
+                title: const Text('Mis pedidos'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _openMyOrders();
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.logout,
+                  color: Colors.redAccent,
+                ),
+                title: const Text(
+                  'Cerrar sesión',
+                  style: TextStyle(color: Colors.redAccent),
+                ),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  await _signOut();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 14),
-          child: CircleAvatar(
-            backgroundColor: Colors.white,
-            child: Icon(Icons.person_outline, color: AppColors.navy),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _openAccountMenu,
+            child: Tooltip(
+              message: 'Cuenta',
+              child: CircleAvatar(
+                backgroundColor: auth.isAdmin ? AppColors.gold : Colors.white,
+                child: Icon(
+                  auth.isAdmin
+                      ? Icons.admin_panel_settings
+                      : Icons.person_outline,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
           ),
         ),
         title: TextField(
@@ -89,6 +248,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ),
         ),
         actions: [
+          if (auth.isAdmin)
+            IconButton(
+              tooltip: 'Panel de administrador',
+              onPressed: _openAdminPanel,
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+            ),
           Consumer<CartProvider>(
             builder: (context, cart, _) => IconButton(
               tooltip: 'Carrito',

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/auth/auth_provider.dart';
 import 'features/cart/cart_provider.dart';
 import 'features/favorites/favorites_provider.dart';
 import 'features/splash/splash_screen.dart';
 import 'firebase_options.dart';
+import 'repositories/auth_repository.dart';
 import 'repositories/order_repository.dart';
 import 'repositories/product_repository.dart';
 
@@ -29,10 +31,12 @@ Future<void> main() async {
 class TiendaRegalosApp extends StatelessWidget {
   const TiendaRegalosApp({
     super.key,
+    this.authRepository,
     this.productRepository,
     this.orderRepository,
   });
 
+  final AuthRepository? authRepository;
   final ProductRepository? productRepository;
   final OrderRepository? orderRepository;
 
@@ -40,6 +44,9 @@ class TiendaRegalosApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(repository: authRepository),
+        ),
         Provider<ProductRepository>.value(
           value: productRepository ?? ProductRepository(),
         ),

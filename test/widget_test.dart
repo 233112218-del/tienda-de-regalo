@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,9 @@ import 'package:tienda_regalos/features/cart/cart_provider.dart';
 import 'package:tienda_regalos/features/cart/cart_screen.dart';
 import 'package:tienda_regalos/features/favorites/favorites_provider.dart';
 import 'package:tienda_regalos/main.dart';
+import 'package:tienda_regalos/models/app_user.dart';
+import 'package:tienda_regalos/models/order_model.dart';
+import 'package:tienda_regalos/repositories/auth_repository.dart';
 import 'package:tienda_regalos/repositories/order_repository.dart';
 import 'package:tienda_regalos/repositories/product_repository.dart';
 
@@ -13,28 +18,113 @@ class _LocalProductRepository extends ProductRepository {
   _LocalProductRepository() : super(useLocalCatalog: true);
 }
 
-class _TestOrderRepository implements OrderRepository {
-  List<CartItem>? savedItems;
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository({AppUser? initialUser}) : _currentUser = initialUser;
+
+  final _controller = StreamController<AppUser?>.broadcast();
+  AppUser? _currentUser;
 
   @override
-  Future<String> createOrder(List<CartItem> items) async {
+  Stream<AppUser?> watchAuthState() async* {
+    yield _currentUser;
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<AppUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _currentUser = AppUser(
+      uid: 'user-1',
+      name: 'Cliente Prueba',
+      email: email.trim(),
+      role: email.contains('admin') ? UserRole.admin : UserRole.user,
+    );
+    _controller.add(_currentUser);
+    return _currentUser!;
+  }
+
+  @override
+  Future<AppUser> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    _currentUser = AppUser(
+      uid: 'user-new',
+      name: name.trim(),
+      email: email.trim(),
+      role: UserRole.user,
+    );
+    _controller.add(_currentUser);
+    return _currentUser!;
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    _currentUser = null;
+    _controller.add(null);
+  }
+}
+
+class _TestOrderRepository implements OrderRepository {
+  List<CartItem>? savedItems;
+  String? savedUserId;
+
+  @override
+  Future<String> createOrder(
+    List<CartItem> items, {
+    String? userId,
+    String? userEmail,
+    String? userName,
+  }) async {
     savedItems = List.unmodifiable(items);
+    savedUserId = userId;
     return '00000000';
   }
+
+  @override
+  Stream<List<OrderRecord>> watchUserOrders(String userId) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<OrderRecord>> watchAllOrders() => const Stream.empty();
+
+  @override
+  Future<void> updateOrderStatus(String orderId, String status) async {}
 }
 
 class _FailingOrderRepository implements OrderRepository {
   @override
-  Future<String> createOrder(List<CartItem> items) async {
+  Future<String> createOrder(
+    List<CartItem> items, {
+    String? userId,
+    String? userEmail,
+    String? userName,
+  }) async {
     throw FirebaseException(
       plugin: 'cloud_firestore',
       message: 'Permission denied',
     );
   }
+
+  @override
+  Stream<List<OrderRecord>> watchUserOrders(String userId) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<OrderRecord>> watchAllOrders() => const Stream.empty();
+
+  @override
+  Future<void> updateOrderStatus(String orderId, String status) async {}
 }
 
 void main() {
-  testWidgets('flujo de compra desde inicio hasta confirmación', (
+  testWidgets('flujo de compra desde inicio de sesión hasta confirmación', (
     tester,
   ) async {
     final orderRepository = _TestOrderRepository();
@@ -49,6 +139,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ],
         child: TiendaRegalosApp(
+          authRepository: _FakeAuthRepository(),
           productRepository: _LocalProductRepository(),
           orderRepository: orderRepository,
         ),
@@ -58,6 +149,16 @@ void main() {
     expect(find.text('Detalles que cuentan historias'), findsOneWidget);
     await tester.tap(find.text('COMENZAR'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'cliente@tienda.com',
+    );
+    await tester.enterText(find.byType(TextFormField).last, '123456');
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Explora por categoría'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Ramo Primavera'));
@@ -77,6 +178,7 @@ void main() {
     expect(find.text('FOLIO 00000000'), findsOneWidget);
     expect(orderRepository.savedItems, hasLength(1));
     expect(orderRepository.savedItems!.single.recipient, 'Alex');
+    expect(orderRepository.savedUserId, 'user-1');
   });
 
   testWidgets('conserva el carrito cuando Firestore rechaza el pedido', (

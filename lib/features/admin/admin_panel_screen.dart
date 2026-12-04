@@ -1,0 +1,517 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/polka_dot_background.dart';
+import '../../models/order_model.dart';
+import '../../models/product_model.dart';
+import '../../repositories/order_repository.dart';
+import '../../repositories/product_repository.dart';
+import '../auth/auth_provider.dart';
+
+class AdminPanelScreen extends StatefulWidget {
+  const AdminPanelScreen({super.key});
+
+  @override
+  State<AdminPanelScreen> createState() => _AdminPanelScreenState();
+}
+
+class _AdminPanelScreenState extends State<AdminPanelScreen> {
+  static const _categories = ['Ramos', 'Carteras', 'Bolsos', 'Ropa'];
+
+  Future<void> _openProductDialog([Product? existing]) async {
+    final formKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final descCtrl = TextEditingController(text: existing?.description ?? '');
+    final priceCtrl = TextEditingController(
+      text: existing != null ? existing.price.toStringAsFixed(0) : '',
+    );
+    final imageCtrl = TextEditingController(
+      text: existing?.imageAsset ?? 'assets/images/regalo_azul.png',
+    );
+    var category = existing != null && _categories.contains(existing.category)
+        ? existing.category
+        : _categories.first;
+    var active = existing?.active ?? true;
+
+    final saved = await showDialog<Product>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            existing == null ? 'Nuevo producto' : 'Editar producto',
+            style: const TextStyle(
+              color: AppColors.navy,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty
+                        ? 'Ingresa un nombre.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: 'Categoría'),
+                    items: _categories
+                        .map(
+                          (item) =>
+                              DropdownMenuItem(value: item, child: Text(item)),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => category = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: priceCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(labelText: 'Precio'),
+                    validator: (value) {
+                      final parsed = double.tryParse(value?.trim() ?? '');
+                      if (parsed == null || parsed < 0) {
+                        return 'Ingresa un precio válido.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Descripción'),
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty
+                        ? 'Ingresa una descripción.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: imageCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Imagen (asset o URL)',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Producto activo'),
+                    value: active,
+                    onChanged: (value) => setDialogState(() => active = value),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.of(dialogContext).pop(
+                  Product(
+                    id: existing?.id ?? '',
+                    name: nameCtrl.text.trim(),
+                    category: category,
+                    description: descCtrl.text.trim(),
+                    price: double.parse(priceCtrl.text.trim()),
+                    imageAsset: imageCtrl.text.trim(),
+                    active: active,
+                  ),
+                );
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameCtrl.dispose();
+    descCtrl.dispose();
+    priceCtrl.dispose();
+    imageCtrl.dispose();
+
+    if (saved == null || !mounted) return;
+
+    try {
+      await context.read<ProductRepository>().saveProduct(saved);
+      if (!mounted) return;
+      _showSnackBar('Producto guardado correctamente.');
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar('Error al guardar el producto: $error');
+    }
+  }
+
+  Future<void> _confirmDeleteProduct(Product product) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar producto'),
+        content: Text('¿Seguro que deseas eliminar "${product.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<ProductRepository>().deleteProduct(product.id);
+      if (!mounted) return;
+      _showSnackBar('Producto eliminado.');
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar('No se pudo eliminar: $error');
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
+    if (!isAdmin) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Panel de administrador')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Acceso restringido. Se requiere una cuenta de administrador.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.navy, fontSize: 16),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Panel de administrador'),
+          bottom: const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: AppColors.gold,
+            tabs: [
+              Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Productos'),
+              Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Pedidos'),
+            ],
+          ),
+        ),
+        body: PolkaDotBackground(
+          child: TabBarView(
+            children: [
+              _ProductsTab(
+                onEdit: _openProductDialog,
+                onDelete: _confirmDeleteProduct,
+                onToggleActive: (product, value) async {
+                  try {
+                    await context.read<ProductRepository>().setProductActive(
+                      product.id,
+                      value,
+                    );
+                  } catch (error) {
+                    if (mounted) {
+                      _showSnackBar('Error al actualizar estado: $error');
+                    }
+                  }
+                },
+              ),
+              _OrdersTab(
+                onStatusChanged: (orderId, status) async {
+                  try {
+                    await context.read<OrderRepository>().updateOrderStatus(
+                      orderId,
+                      status,
+                    );
+                    if (mounted) {
+                      _showSnackBar('Estado del pedido actualizado.');
+                    }
+                  } catch (error) {
+                    if (mounted) {
+                      _showSnackBar('No se pudo actualizar el pedido: $error');
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        floatingActionButton: Builder(
+          builder: (context) => FloatingActionButton.extended(
+            backgroundColor: AppColors.gold,
+            foregroundColor: AppColors.navy,
+            onPressed: () => _openProductDialog(),
+            icon: const Icon(Icons.add),
+            label: const Text(
+              'Nuevo producto',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductsTab extends StatelessWidget {
+  const _ProductsTab({
+    required this.onEdit,
+    required this.onDelete,
+    required this.onToggleActive,
+  });
+
+  final ValueChanged<Product> onEdit;
+  final ValueChanged<Product> onDelete;
+  final void Function(Product product, bool active) onToggleActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = context.read<ProductRepository>().watchAllProducts();
+
+    return StreamBuilder<List<Product>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Error al cargar productos:\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.navy),
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final products = snapshot.data!;
+        if (products.isEmpty) {
+          return const Center(
+            child: Text(
+              'No hay productos registrados en Firestore.',
+              style: TextStyle(color: AppColors.navy, fontSize: 16),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          itemCount: products.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final product = products[index];
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.navy, width: 1.3),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                title: Text(
+                  product.name,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                subtitle: Text(
+                  '${product.category} • \$${product.price.toStringAsFixed(2)}'
+                  '${product.active ? '' : ' • Inactivo'}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Switch(
+                      value: product.active,
+                      onChanged: (value) => onToggleActive(product, value),
+                    ),
+                    IconButton(
+                      tooltip: 'Editar',
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: AppColors.blue,
+                      ),
+                      onPressed: () => onEdit(product),
+                    ),
+                    IconButton(
+                      tooltip: 'Eliminar',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.redAccent,
+                      ),
+                      onPressed: () => onDelete(product),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _OrdersTab extends StatelessWidget {
+  const _OrdersTab({required this.onStatusChanged});
+
+  final void Function(String orderId, String status) onStatusChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = context.read<OrderRepository>().watchAllOrders();
+
+    return StreamBuilder<List<OrderRecord>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Error al cargar pedidos:\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.navy),
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final orders = snapshot.data!;
+        if (orders.isEmpty) {
+          return const Center(
+            child: Text(
+              'Aún no hay pedidos registrados.',
+              style: TextStyle(color: AppColors.navy, fontSize: 16),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          itemCount: orders.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final order = orders[index];
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppColors.navy, width: 1.3),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Folio ${order.id.toUpperCase()}',
+                          style: const TextStyle(
+                            color: AppColors.navy,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      DropdownButton<String>(
+                        value: OrderRecord.availableStatuses.contains(
+                          order.status,
+                        )
+                            ? order.status
+                            : 'pending',
+                        items: OrderRecord.availableStatuses
+                            .map(
+                              (status) => DropdownMenuItem(
+                                value: status,
+                                child: Text(OrderRecord.statusLabel(status)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null && value != order.status) {
+                            onStatusChanged(order.id, value);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if ((order.userEmail ?? '').isNotEmpty)
+                    Text(
+                      'Cliente: ${order.userName?.isNotEmpty == true ? '${order.userName} (${order.userEmail})' : order.userEmail}',
+                      style: const TextStyle(color: AppColors.blue),
+                    ),
+                  const SizedBox(height: 6),
+                  ...order.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        '• ${item.name} (Para: ${item.recipient}) — \$${item.price.toStringAsFixed(2)}',
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 18),
+                  Text(
+                    'Total: \$${order.total.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}

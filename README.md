@@ -1,6 +1,6 @@
 # tienda_regalos
 
-A Flutter gift catalog and shopping cart connected to Firebase.
+A Flutter gift catalog and shopping cart connected to Firebase Authentication and Cloud Firestore, with role-based access for normal users (`user`) and administrators (`admin`).
 
 ## Getting Started
 
@@ -9,8 +9,19 @@ flutter pub get
 flutter run
 ```
 
-The app uses Cloud Firestore collections `products` and `orders`. Deploy the
-Firestore rules with:
+## Firebase Authentication & Roles
+
+1. In Firebase Console, open **Authentication -> Sign-in method** and enable **Email/Password**.
+2. Users who register inside the app are created in Firebase Auth and saved in Firestore under `users/{uid}` with `role: "user"`.
+3. To grant **administrator** access to an account:
+   - Create or register the user account first.
+   - In **Firestore Database -> `users/{uid}`**, set the field `role` to `"admin"`.
+   - Administrators see the **Panel de administrador** option to create/edit/activate/delete products and view/update all orders.
+   - Normal users can browse the catalog, customize gifts, place orders, and check **Mis pedidos**.
+
+## Firestore Rules
+
+The app uses Cloud Firestore collections `users`, `products`, and `orders`. Deploy the Firestore rules with:
 
 ```powershell
 firebase deploy --only firestore:rules

@@ -26,6 +26,58 @@ class ProductRepository {
     });
   }
 
+  Stream<List<Product>> watchAllProducts() {
+    if (useLocalCatalog) return Stream.value(getProducts());
+
+    return _products.snapshots().map((snapshot) {
+      return snapshot.docs
+          .map(
+            (document) => Product.fromFirestore(document.id, document.data()),
+          )
+          .toList();
+    });
+  }
+
+  Future<void> saveProduct(Product product) async {
+    if (useLocalCatalog) return;
+
+    final payload = <String, dynamic>{
+      'name': product.name.trim(),
+      'category': product.category.trim(),
+      'description': product.description.trim(),
+      'price': product.price,
+      'imageUrl': product.imageAsset.trim().isEmpty
+          ? _giftImage
+          : product.imageAsset.trim(),
+      'active': product.active,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (product.id.trim().isEmpty) {
+      await _products.add({
+        ...payload,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await _products
+          .doc(product.id)
+          .set(payload, SetOptions(merge: true));
+    }
+  }
+
+  Future<void> setProductActive(String productId, bool active) async {
+    if (useLocalCatalog) return;
+    await _products.doc(productId).update({
+      'active': active,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteProduct(String productId) async {
+    if (useLocalCatalog) return;
+    await _products.doc(productId).delete();
+  }
+
   List<Product> getProducts() => const [
     Product(
       id: 'ramo-primavera',

@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/product_artwork.dart';
+import '../../models/app_user.dart';
 import '../../repositories/order_repository.dart';
+import '../auth/auth_provider.dart';
 import 'cart_provider.dart';
 import '../confirmation/confirmation_screen.dart';
 
@@ -18,13 +20,25 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   bool _isSubmitting = false;
 
+  AppUser? _currentUserOrNull() {
+    try {
+      return context.read<AuthProvider>().user;
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   Future<void> _checkout(CartProvider cart) async {
     if (_isSubmitting || cart.items.isEmpty) return;
 
     setState(() => _isSubmitting = true);
     try {
+      final user = _currentUserOrNull();
       final orderId = await context.read<OrderRepository>().createOrder(
         cart.items,
+        userId: user?.uid,
+        userEmail: user?.email,
+        userName: user?.displayName,
       );
       if (!mounted) return;
 
