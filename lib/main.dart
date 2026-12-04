@@ -7,6 +7,8 @@ import 'features/cart/cart_provider.dart';
 import 'features/favorites/favorites_provider.dart';
 import 'features/splash/splash_screen.dart';
 import 'firebase_options.dart';
+import 'repositories/order_repository.dart';
+import 'repositories/product_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,15 +27,32 @@ Future<void> main() async {
 }
 
 class TiendaRegalosApp extends StatelessWidget {
-  const TiendaRegalosApp({super.key});
+  const TiendaRegalosApp({
+    super.key,
+    this.productRepository,
+    this.orderRepository,
+  });
+
+  final ProductRepository? productRepository;
+  final OrderRepository? orderRepository;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Tienda de Regalos',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.theme,
-      home: const SplashScreen(),
+    return MultiProvider(
+      providers: [
+        Provider<ProductRepository>.value(
+          value: productRepository ?? ProductRepository(),
+        ),
+        Provider<OrderRepository>.value(
+          value: orderRepository ?? FirestoreOrderRepository(),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'Tienda de Regalos',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.theme,
+        home: const SplashScreen(),
+      ),
     );
   }
 }

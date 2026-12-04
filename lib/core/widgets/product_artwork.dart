@@ -15,11 +15,22 @@ class ProductArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      product.imageAsset,
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) =>
-          Icon(icon, size: 72, color: AppColors.navy),
-    );
+    final image = product.imageAsset;
+
+    if (image.startsWith('http://') || image.startsWith('https://')) {
+      return Image.network(
+        image,
+        fit: BoxFit.contain,
+        errorBuilder: _errorBuilder,
+      );
+    }
+
+    return Image.asset(image, fit: BoxFit.contain, errorBuilder: _errorBuilder);
   }
+
+  Widget _errorBuilder(
+    BuildContext context,
+    Object error,
+    StackTrace? stackTrace,
+  ) => Icon(icon, size: 72, color: AppColors.navy);
 }

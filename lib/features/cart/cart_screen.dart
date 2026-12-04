@@ -1,19 +1,50 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/product_artwork.dart';
+import '../../repositories/order_repository.dart';
 import 'cart_provider.dart';
 import '../confirmation/confirmation_screen.dart';
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
-  void _checkout(BuildContext context, CartProvider cart) {
-    if (cart.items.isEmpty) return;
-    cart.clear();
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const ConfirmationScreen()));
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  bool _isSubmitting = false;
+
+  Future<void> _checkout(CartProvider cart) async {
+    if (_isSubmitting || cart.items.isEmpty) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final orderId = await context.read<OrderRepository>().createOrder(
+        cart.items,
+      );
+      if (!mounted) return;
+
+      cart.clear();
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => ConfirmationScreen(orderId: orderId)),
+      );
+    } on FirebaseException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No se pudo guardar el pedido en Firebase: '
+            '${error.message ?? error.code}',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -159,8 +190,16 @@ class CartScreen extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: items.isEmpty
                     ? null
-                    : () => _checkout(context, cart),
-                child: const Text('Finalizar pedido'),
+                    : _isSubmitting
+                    ? null
+                    : () => _checkout(cart),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Finalizar pedido'),
               ),
             ),
           ],

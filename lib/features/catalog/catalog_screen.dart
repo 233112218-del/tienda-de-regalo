@@ -27,13 +27,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
     Icons.checkroom_outlined,
   ];
 
-  final _repository = ProductRepository();
   final _searchController = TextEditingController();
+  Stream<List<Product>>? _productsStream;
   String _query = '';
   String? _selectedCategory;
 
-  List<Product> get _visibleProducts =>
-      _repository.getProducts().where((product) {
+  List<Product> _visibleProducts(List<Product> products) =>
+      products.where((product) {
         final matchesCategory =
             _selectedCategory == null || product.category == _selectedCategory;
         final search = _query.toLowerCase();
@@ -42,6 +42,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
             product.category.toLowerCase().contains(search);
         return matchesCategory && matchesSearch;
       }).toList();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _productsStream ??= context.read<ProductRepository>().watchProducts();
+  }
 
   @override
   void dispose() {
@@ -56,7 +62,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = _visibleProducts;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
@@ -174,26 +179,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
               Expanded(
-                child: products.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'No encontramos productos.',
-                          style: TextStyle(color: AppColors.navy),
+                child: StreamBuilder<List<Product>>(
+                  stream: _productsStream,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'No se pudieron cargar los productos. Revisa la '
+                            'conexión y los permisos de Firestore.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.navy),
+                          ),
                         ),
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-                        itemCount: products.length,
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 14,
-                              childAspectRatio: 0.72,
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    final products = _visibleProducts(snapshot.data!);
+                    return products.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'No encontramos productos.',
+                              style: TextStyle(color: AppColors.navy),
                             ),
-                        itemBuilder: (context, index) =>
-                            _ProductCard(product: products[index]),
-                      ),
+                          )
+                        : GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                            itemCount: products.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 14,
+                                  mainAxisSpacing: 14,
+                                  childAspectRatio: 0.72,
+                                ),
+                            itemBuilder: (context, index) =>
+                                _ProductCard(product: products[index]),
+                          );
+                  },
+                ),
               ),
             ],
           ),
@@ -283,7 +311,7 @@ class _ProductCard extends StatelessWidget {
                     color: isFavorite ? Colors.pinkAccent : AppColors.navy,
                   ),
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.white.withOpacity(0.85),
+                    backgroundColor: Colors.white.withValues(alpha: 0.85),
                     shape: const CircleBorder(),
                   ),
                 );

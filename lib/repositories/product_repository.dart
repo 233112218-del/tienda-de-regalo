@@ -1,7 +1,32 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../models/product_model.dart';
 
 class ProductRepository {
+  ProductRepository({this.firestore, this.useLocalCatalog = false});
+
+  final FirebaseFirestore? firestore;
+  final bool useLocalCatalog;
+
+  CollectionReference<Map<String, dynamic>> get _products =>
+      (firestore ?? FirebaseFirestore.instance).collection('products');
+
   static const _giftImage = 'assets/images/regalo_azul.png';
+
+  Stream<List<Product>> watchProducts() {
+    if (useLocalCatalog) return Stream.value(getProducts());
+
+    return _products.snapshots().map((snapshot) {
+      if (snapshot.docs.isEmpty) return getProducts();
+
+      return snapshot.docs
+          .where((document) => document.data()['active'] != false)
+          .map(
+            (document) => Product.fromFirestore(document.id, document.data()),
+          )
+          .toList();
+    });
+  }
 
   List<Product> getProducts() => const [
     Product(

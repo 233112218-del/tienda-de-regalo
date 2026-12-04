@@ -14,4 +14,29 @@ class Product {
   final String description;
   final double price;
   final String imageAsset;
+
+  factory Product.fromFirestore(String id, Map<String, dynamic> data) {
+    final name = data['name'];
+    final category = data['category'];
+    final description = data['description'];
+    final price = data['price'];
+    final image = data['imageUrl'] ?? data['imageAsset'];
+
+    if (name is! String ||
+        category is! String ||
+        description is! String ||
+        price is! num ||
+        (image != null && image is! String)) {
+      throw FormatException('El producto "$id" tiene campos inválidos.');
+    }
+
+    return Product(
+      id: id,
+      name: name,
+      category: category,
+      description: description,
+      price: price.toDouble(),
+      imageAsset: image as String? ?? 'assets/images/regalo_azul.png',
+    );
+  }
 }

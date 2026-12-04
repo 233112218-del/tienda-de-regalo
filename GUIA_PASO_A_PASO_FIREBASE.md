@@ -2,7 +2,7 @@
 
 ## 1. Objetivo
 
-Esta guia explica como integrar Firebase a la aplicacion Flutter **Tienda de Regalos** para implementar:
+Esta guia documenta la integracion de Firebase en la aplicacion Flutter **Tienda de Regalos** y los siguientes pasos posibles:
 
 - Registro e inicio de sesion de usuarios.
 - Persistencia de datos con Cloud Firestore.
@@ -12,7 +12,16 @@ Esta guia explica como integrar Firebase a la aplicacion Flutter **Tienda de Reg
 - Validaciones y reglas de seguridad.
 - Generacion de una version APK para entregar.
 
-El proyecto actual incluye el modelo [product_model.dart](lib/models/product_model.dart), el repositorio local [product_repository.dart](lib/repositories/product_repository.dart), el carrito, los favoritos y las pantallas de catalogo, detalle y confirmacion.
+### Estado conectado en la aplicacion
+
+- Firebase ya se inicializa con la configuracion del proyecto.
+- El catalogo escucha la coleccion `products` de Cloud Firestore. Si esta vacia, muestra los productos de ejemplo locales.
+- Al finalizar una compra, guarda un documento en `orders` y muestra como folio el ID generado por Firestore.
+- Las imagenes pueden ser assets locales o URLs HTTPS.
+- Los favoritos siguen siendo locales. Registro, inicio de sesion, administracion de productos y Firebase Storage son ampliaciones descritas mas adelante, no funciones activas.
+- Para completar la conexion, revisa las reglas de Firestore en la seccion 16. Esta version no inicia sesion y no debe usarse con reglas publicas en produccion.
+
+El modelo esta en [product_model.dart](lib/models/product_model.dart), y las lecturas/escrituras en [product_repository.dart](lib/repositories/product_repository.dart) y [order_repository.dart](lib/repositories/order_repository.dart).
 
 ---
 
@@ -285,10 +294,16 @@ products
 
 orders
   {orderId}
-    userId
-    items
-    recipient
-    dedication
+    items: [
+      {
+        productId,
+        name,
+        category,
+        price,
+        recipient,
+        dedication
+      }
+    ]
     total
     status
     createdAt
@@ -310,121 +325,28 @@ users/{uid}/favorites/{productId}
 
 ## 10. Convertir el modelo de producto
 
-Actualiza [product_model.dart](lib/models/product_model.dart) para agregar compatibilidad con Firestore:
+La aplicacion convierte documentos usando `Product.fromFirestore(id, data)` en [product_model.dart](lib/models/product_model.dart). Cada documento de `products` debe contener:
 
-```dart
-class Product {
-  const Product({
-    required this.id,
-    required this.name,
-    required this.category,
-    required this.description,
-    required this.price,
-    required this.imageAsset,
-  });
-
-  final String id;
-  final String name;
-  final String category;
-  final String description;
-  final double price;
-  final String imageAsset;
-
-  factory Product.fromFirestore(
-    Map<String, dynamic> data,
-    String id,
-  ) {
-    return Product(
-      id: id,
-      name: data['name'] as String,
-      category: data['category'] as String,
-      description: data['description'] as String,
-      price: (data['price'] as num).toDouble(),
-      imageAsset: data['imageUrl'] as String,
-    );
-  }
-
-  Map<String, dynamic> toFirestore() {
-    return {
-      'name': name,
-      'category': category,
-      'description': description,
-      'price': price,
-      'imageUrl': imageAsset,
-      'active': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-  }
-}
-```
-
-Necesitaras importar Firestore:
-
-```dart
-import 'package:cloud_firestore/cloud_firestore.dart';
+```text
+name: Ramo Primavera (String)
+category: Ramos (String)
+description: Descripcion del producto (String)
+price: 520 (Number)
+imageUrl: assets/images/regalo_azul.png (String: asset o URL HTTPS)
+active: true (Boolean, opcional; false oculta el producto)
 ```
 
 ---
 
 ## 11. Crear el repositorio de productos con Firestore
 
-Modifica [product_repository.dart](lib/repositories/product_repository.dart) para agregar:
+El catalogo usa `ProductRepository.watchProducts()` en [product_repository.dart](lib/repositories/product_repository.dart):
 
 ```dart
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-class ProductRepository {
-  final CollectionReference<Map<String, dynamic>> _products =
-      FirebaseFirestore.instance.collection('products');
-
-  Stream<List<Product>> watchProducts() {
-    return _products
-        .where('active', isEqualTo: true)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => Product.fromFirestore(doc.data(), doc.id))
-          .toList();
-    });
-  }
-
-  Future<void> createProduct(Product product) async {
-    await _products.add(product.toFirestore());
-  }
-
-  Future<void> updateProduct(String id, Product product) async {
-    await _products.doc(id).update(product.toFirestore());
-  }
-
-  Future<void> deleteProduct(String id) async {
-    await _products.doc(id).update({
-      'active': false,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }
-}
+FirebaseFirestore.instance.collection('products').snapshots()
 ```
 
-Esta implementacion usa eliminacion logica: el producto se desactiva en lugar de borrarse permanentemente.
-
-En el catalogo reemplaza la lista local por un `StreamBuilder`:
-
-```dart
-StreamBuilder<List<Product>>(
-  stream: ProductRepository().watchProducts(),
-  builder: (context, snapshot) {
-    if (snapshot.hasError) {
-      return const Center(child: Text('No fue posible cargar los productos.'));
-    }
-    if (!snapshot.hasData) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    final products = snapshot.data!;
-    // Construir la interfaz con esta lista.
-  },
-)
-```
+Los documentos con `active: false` se excluyen. Si la coleccion esta vacia se usan los productos locales de muestra; los errores de conexion o permisos se muestran en el catalogo. La app permite leer productos, pero no ofrece pantallas para crearlos o editarlos.
 
 ---
 
@@ -469,49 +391,17 @@ await FirebaseFirestore.instance.collection('products').add({
 
 ## 13. Guardar pedidos
 
-En [cart_screen.dart](lib/features/cart/cart_screen.dart), el carrito debe crear un documento antes de ejecutar `cart.clear()`.
-
-Ejemplo:
+[order_repository.dart](lib/repositories/order_repository.dart) escribe un documento en `orders` al finalizar la compra. El carrito solo se vacia despues de que Firestore confirma la escritura; si la operacion falla, muestra el error y conserva los productos.
 
 ```dart
-Future<void> createOrder(
-  BuildContext context,
-  CartProvider cart,
-) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Debes iniciar sesion.')),
-    );
-    return;
-  }
-
-  await FirebaseFirestore.instance.collection('orders').add({
-    'userId': user.uid,
-    'items': cart.items.map((item) {
-      return {
-        'productId': item.product.id,
-        'name': item.product.name,
-        'price': item.product.price,
-        'recipient': item.recipient,
-        'dedication': item.dedication,
-      };
-    }).toList(),
-    'total': cart.totalPrice,
-    'status': 'pending',
-    'createdAt': FieldValue.serverTimestamp(),
-  });
-}
+orders/{orderId}
+  items: [{ productId, name, category, price, recipient, dedication }]
+  total: 520.0
+  status: pending
+  createdAt: timestamp del servidor
 ```
 
-Luego:
-
-1. Ejecutar `createOrder`.
-2. Confirmar que no ocurrio un error.
-3. Vaciar el carrito.
-4. Abrir la confirmacion.
-
-El folio mostrado actualmente puede reemplazarse por el ID del documento creado.
+El ID del documento se muestra como folio en la pantalla de confirmacion. Esta version procesa pedidos como invitado y no incorpora pagos ni autenticacion.
 
 ---
 
@@ -600,7 +490,7 @@ El valor obtenido debe guardarse en el campo `imageUrl` del producto.
 
 ## 16. Configurar reglas de Firestore
 
-Ejemplo inicial seguro:
+Para probar la app actual como invitado, se pueden permitir lecturas publicas de productos y altas basicas de pedidos. En Firebase Console, publica reglas equivalentes a estas **solo para una demostracion**:
 
 ```javascript
 rules_version = '2';
@@ -614,21 +504,29 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if true;
-      allow create, update, delete: if request.auth != null;
+      allow write: if false;
     }
 
     match /orders/{orderId} {
-      allow create: if request.auth != null
-                    && request.resource.data.userId == request.auth.uid;
-      allow read: if request.auth != null
-                  && resource.data.userId == request.auth.uid;
-      allow update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly([
+          'items', 'total', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'items', 'total', 'status', 'createdAt'
+        ])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
   }
 }
 ```
 
-Para una tienda real, las operaciones administrativas deben limitarse a usuarios administradores.
+Estas reglas dejan que cualquier cliente de la app cree pedidos anonimos y no permiten leerlos despues. No las uses en produccion: habilita Firebase Authentication, asocia cada pedido a un usuario autenticado y limita la lectura a su propietario. Nunca publiques reglas con `allow read, write: if true`.
 
 ---
 
@@ -684,34 +582,22 @@ flutter test
 flutter run
 ```
 
-Casos obligatorios:
+La app actual permite verificar:
 
-- Registrar un usuario.
-- Iniciar sesion con el usuario registrado.
-- Cerrar sesion.
-- Crear un producto.
-- Consultar productos desde Firestore.
-- Actualizar un producto.
-- Desactivar un producto.
-- Agregar un favorito.
-- Reiniciar la aplicacion y conservar el favorito.
-- Crear un pedido.
-- Consultar el pedido del usuario.
-- Consultar el pedido desde otra cuenta y verificar que no sea visible.
-- Subir una imagen.
-- Consultar una imagen desde Storage.
-- Ejecutar el flujo completo sin errores.
+- Cargar documentos de `products` y filtrar los inactivos.
+- Mostrar el catalogo local si `products` esta vacia.
+- Crear un documento de pedido en `orders` y usar su ID como folio.
+- Mantener el carrito si Firestore rechaza el pedido.
+- Mostrar imagenes locales o remotas.
+
+Registro, favoritos persistentes, CRUD de productos, Storage y pagos requieren trabajo adicional.
 
 Ejemplo de resultado esperado:
 
 ```text
-Registro correcto
-Inicio de sesion correcto
 Productos cargados desde Firestore
 Pedido guardado en Firestore
-Favoritos persistidos por usuario
-Imagen cargada desde Storage
-Sesion cerrada correctamente
+Folio mostrado desde el ID del pedido
 ```
 
 ---

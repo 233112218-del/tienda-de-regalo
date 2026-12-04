@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 class ConfirmationScreen extends StatelessWidget {
-  const ConfirmationScreen({super.key});
+  const ConfirmationScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +48,8 @@ class ConfirmationScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'FOLIO 00000000',
+              Text(
+                'FOLIO ${orderId.toUpperCase()}',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
