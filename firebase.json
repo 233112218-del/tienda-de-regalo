@@ -1,1 +1,28 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"tienda-regalos-3c097","appId":"1:171706221015:android:24e52dde535fa54949cb92","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"tienda-regalos-3c097","configurations":{"android":"1:171706221015:android:24e52dde535fa54949cb92","ios":"1:171706221015:ios:8b3fd486bdaeb15349cb92","macos":"1:171706221015:ios:8b3fd486bdaeb15349cb92","web":"1:171706221015:web:1193de78345581bb49cb92","windows":"1:171706221015:web:f6fe5a3bf8f3d97949cb92"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tienda-regalos-3c097",
+          "appId": "1:171706221015:android:24e52dde535fa54949cb92",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "tienda-regalos-3c097",
+          "configurations": {
+            "android": "1:171706221015:android:24e52dde535fa54949cb92",
+            "ios": "1:171706221015:ios:8b3fd486bdaeb15349cb92",
+            "macos": "1:171706221015:ios:8b3fd486bdaeb15349cb92",
+            "web": "1:171706221015:web:1193de78345581bb49cb92",
+            "windows": "1:171706221015:web:f6fe5a3bf8f3d97949cb92"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

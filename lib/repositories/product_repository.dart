@@ -17,8 +17,6 @@ class ProductRepository {
     if (useLocalCatalog) return Stream.value(getProducts());
 
     return _products.snapshots().map((snapshot) {
-      if (snapshot.docs.isEmpty) return getProducts();
-
       return snapshot.docs
           .where((document) => document.data()['active'] != false)
           .map(

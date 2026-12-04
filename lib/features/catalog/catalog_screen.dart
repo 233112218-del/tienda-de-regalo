@@ -183,14 +183,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   stream: _productsStream,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return const Center(
+                      return Center(
                         child: Padding(
-                          padding: EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(24),
                           child: Text(
-                            'No se pudieron cargar los productos. Revisa la '
-                            'conexión y los permisos de Firestore.',
+                            'No se pudieron cargar los productos desde '
+                            'Firestore:\n${snapshot.error}',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.navy),
+                            style: const TextStyle(color: AppColors.navy),
                           ),
                         ),
                       );
