@@ -26,6 +26,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final priceCtrl = TextEditingController(
       text: existing != null ? existing.price.toStringAsFixed(0) : '',
     );
+    final stockCtrl = TextEditingController(
+      text: existing != null ? existing.stock?.toString() ?? '' : '0',
+    );
     final imageCtrl = TextEditingController(
       text: existing?.imageAsset ?? 'assets/images/regalo_azul.png',
     );
@@ -54,8 +57,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   TextFormField(
                     controller: nameCtrl,
                     decoration: const InputDecoration(labelText: 'Nombre'),
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
+                    validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ingresa un nombre.'
                         : null,
                   ),
@@ -92,11 +94,28 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
+                    controller: stockCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Unidades disponibles',
+                      helperText: 'Déjalo vacío para no limitar existencias.',
+                    ),
+                    validator: (value) {
+                      final rawValue = value?.trim() ?? '';
+                      if (rawValue.isEmpty) return null;
+                      final parsed = int.tryParse(rawValue);
+                      if (parsed == null || parsed < 0) {
+                        return 'Ingresa una cantidad entera igual o mayor a 0.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
                     controller: descCtrl,
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Descripción'),
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
+                    validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ingresa una descripción.'
                         : null,
                   ),
@@ -135,6 +154,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     price: double.parse(priceCtrl.text.trim()),
                     imageAsset: imageCtrl.text.trim(),
                     active: active,
+                    stock: int.tryParse(stockCtrl.text.trim()),
                   ),
                 );
               },
@@ -148,6 +168,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     nameCtrl.dispose();
     descCtrl.dispose();
     priceCtrl.dispose();
+    stockCtrl.dispose();
     imageCtrl.dispose();
 
     if (saved == null || !mounted) return;
@@ -359,6 +380,7 @@ class _ProductsTab extends StatelessWidget {
                 ),
                 subtitle: Text(
                   '${product.category} • \$${product.price.toStringAsFixed(2)}'
+                  ' • ${product.stock == null ? 'Sin límite registrado' : '${product.stock} disponibles'}'
                   '${product.active ? '' : ' • Inactivo'}',
                 ),
                 trailing: Row(
@@ -463,9 +485,8 @@ class _OrdersTab extends StatelessWidget {
                         ),
                       ),
                       DropdownButton<String>(
-                        value: OrderRecord.availableStatuses.contains(
-                          order.status,
-                        )
+                        value:
+                            OrderRecord.availableStatuses.contains(order.status)
                             ? order.status
                             : 'pending',
                         items: OrderRecord.availableStatuses
@@ -494,7 +515,9 @@ class _OrdersTab extends StatelessWidget {
                     (item) => Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
-                        '• ${item.name} (Para: ${item.recipient}) — \$${item.price.toStringAsFixed(2)}',
+                        '• ${item.name} × ${item.quantity} (Para: ${item.recipient})'
+                        ' — Subtotal: '
+                        '\$${(item.price * item.quantity).toStringAsFixed(2)}',
                       ),
                     ),
                   ),

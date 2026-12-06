@@ -52,6 +52,11 @@ class ProductRepository {
       'active': product.active,
       'updatedAt': FieldValue.serverTimestamp(),
     };
+    if (product.stock != null) {
+      payload['stock'] = product.stock;
+    } else if (product.id.trim().isNotEmpty) {
+      payload['stock'] = FieldValue.delete();
+    }
 
     if (product.id.trim().isEmpty) {
       await _products.add({
@@ -59,9 +64,7 @@ class ProductRepository {
         'createdAt': FieldValue.serverTimestamp(),
       });
     } else {
-      await _products
-          .doc(product.id)
-          .set(payload, SetOptions(merge: true));
+      await _products.doc(product.id).set(payload, SetOptions(merge: true));
     }
   }
 

@@ -74,10 +74,7 @@ class MyOrdersScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: AppColors.navy,
-                            width: 1.3,
-                          ),
+                          border: Border.all(color: AppColors.navy, width: 1.3),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,8 +119,10 @@ class MyOrdersScreen extends StatelessWidget {
                               (item) => Padding(
                                 padding: const EdgeInsets.only(bottom: 3),
                                 child: Text(
-                                  '• ${item.name} (Para: ${item.recipient})'
-                                  ' — \$${item.price.toStringAsFixed(2)}',
+                                  '• ${item.name} × ${item.quantity}'
+                                  ' (Para: ${item.recipient})'
+                                  ' — Subtotal: '
+                                  '\$${(item.price * item.quantity).toStringAsFixed(2)}',
                                 ),
                               ),
                             ),

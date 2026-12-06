@@ -18,8 +18,9 @@ Esta guia documenta la integracion de Firebase en la aplicacion Flutter **Tienda
 - El catalogo escucha la coleccion `products` de Cloud Firestore. Si esta vacia, muestra los productos de ejemplo locales.
 - Al finalizar una compra, guarda un documento en `orders` y muestra como folio el ID generado por Firestore.
 - Las imagenes pueden ser assets locales o URLs HTTPS.
-- Los favoritos siguen siendo locales. Registro, inicio de sesion, administracion de productos y Firebase Storage son ampliaciones descritas mas adelante, no funciones activas.
-- Para completar la conexion, revisa las reglas de Firestore en la seccion 16. Esta version no inicia sesion y no debe usarse con reglas publicas en produccion.
+- El registro e inicio de sesion usan Firebase Authentication; los administradores gestionan productos y pedidos desde el panel.
+- Los favoritos siguen siendo locales y Firebase Storage no esta integrado.
+- Las reglas de Firestore exigen autenticacion para pedidos y reservan la escritura de productos y los cambios de estado de pedidos a administradores.
 
 El modelo esta en [product_model.dart](lib/models/product_model.dart), y las lecturas/escrituras en [product_repository.dart](lib/repositories/product_repository.dart) y [order_repository.dart](lib/repositories/order_repository.dart).
 
@@ -401,7 +402,7 @@ orders/{orderId}
   createdAt: timestamp del servidor
 ```
 
-El ID del documento se muestra como folio en la pantalla de confirmacion. Esta version procesa pedidos como invitado y no incorpora pagos ni autenticacion.
+El ID del documento se muestra como folio en la pantalla de confirmacion. Los pedidos se asocian al usuario autenticado; no se procesan pagos.
 
 ---
 
@@ -490,43 +491,20 @@ El valor obtenido debe guardarse en el campo `imageUrl` del producto.
 
 ## 16. Configurar reglas de Firestore
 
-Para probar la app actual como invitado, se pueden permitir lecturas publicas de productos y altas basicas de pedidos. En Firebase Console, publica reglas equivalentes a estas **solo para una demostracion**:
+La fuente de verdad de las reglas es [firestore.rules](firestore.rules). Esas reglas:
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+- Permiten leer productos publicamente, pero solo los administradores pueden crearlos, editarlos o eliminarlos.
+- Permiten a cada usuario autenticado leer su perfil y sus favoritos; el rol `admin` no se puede cambiar desde la app.
+- Exigen que cada pedido pertenezca al usuario autenticado que lo crea. El propietario y los administradores pueden leerlo; solo los administradores pueden cambiar su estado.
+- No permiten eliminar pedidos.
 
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == uid;
-    }
+Publica estas reglas desde la raiz del proyecto con:
 
-    match /products/{productId} {
-      allow read: if true;
-      allow write: if false;
-    }
-
-    match /orders/{orderId} {
-      allow create: if request.resource.data.keys().hasOnly([
-          'items', 'total', 'status', 'createdAt'
-        ])
-        && request.resource.data.keys().hasAll([
-          'items', 'total', 'status', 'createdAt'
-        ])
-        && request.resource.data.items is list
-        && request.resource.data.items.size() > 0
-        && request.resource.data.total is number
-        && request.resource.data.total >= 0
-        && request.resource.data.status == 'pending'
-        && request.resource.data.createdAt == request.time;
-      allow read, update, delete: if false;
-    }
-  }
-}
+```powershell
+firebase deploy --only firestore:rules
 ```
 
-Estas reglas dejan que cualquier cliente de la app cree pedidos anonimos y no permiten leerlos despues. No las uses en produccion: habilita Firebase Authentication, asocia cada pedido a un usuario autenticado y limita la lectura a su propietario. Nunca publiques reglas con `allow read, write: if true`.
+No uses reglas que permitan crear pedidos anonimos ni `allow read, write: if true` en produccion.
 
 ---
 

@@ -8,6 +8,7 @@ class OrderItemRecord {
     required this.price,
     required this.recipient,
     required this.dedication,
+    this.quantity = 1,
   });
 
   final String productId;
@@ -16,6 +17,7 @@ class OrderItemRecord {
   final double price;
   final String recipient;
   final String dedication;
+  final int quantity;
 
   factory OrderItemRecord.fromMap(Map<String, dynamic> map) {
     return OrderItemRecord(
@@ -25,6 +27,9 @@ class OrderItemRecord {
       price: (map['price'] as num?)?.toDouble() ?? 0,
       recipient: map['recipient'] as String? ?? '',
       dedication: map['dedication'] as String? ?? '',
+      quantity: map['quantity'] is num && (map['quantity'] as num).toInt() > 0
+          ? (map['quantity'] as num).toInt()
+          : 1,
     );
   }
 }

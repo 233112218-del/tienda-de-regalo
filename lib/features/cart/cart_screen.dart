@@ -233,11 +233,49 @@ class _CartScreenState extends State<CartScreen> {
                               ),
                             const SizedBox(height: 4),
                             Text(
+                              'Precio unitario: '
                               '\$${item.product.price.toStringAsFixed(2)}',
                               style: const TextStyle(
                                 color: AppColors.blue,
                                 fontWeight: FontWeight.bold,
                               ),
+                            ),
+                            Text(
+                              'Subtotal: '
+                              '\$${(item.product.price * item.quantity).toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                color: AppColors.navy,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Quitar una unidad',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => cart.decreaseQuantity(item),
+                                  icon: const Icon(
+                                    Icons.remove_circle_outline,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                Text(
+                                  '${item.quantity}',
+                                  style: const TextStyle(
+                                    color: AppColors.navy,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Agregar una unidad',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => cart.increaseQuantity(item),
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
