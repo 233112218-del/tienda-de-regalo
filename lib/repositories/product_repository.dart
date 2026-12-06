@@ -20,7 +20,9 @@ class ProductRepository {
       return snapshot.docs
           .where((document) => document.data()['active'] != false)
           .map(
-            (document) => Product.fromFirestore(document.id, document.data()),
+            (document) => _withLocalImage(
+              Product.fromFirestore(document.id, document.data()),
+            ),
           )
           .toList();
     });
@@ -32,10 +34,45 @@ class ProductRepository {
     return _products.snapshots().map((snapshot) {
       return snapshot.docs
           .map(
-            (document) => Product.fromFirestore(document.id, document.data()),
+            (document) => _withLocalImage(
+              Product.fromFirestore(document.id, document.data()),
+            ),
           )
           .toList();
     });
+  }
+
+  /// Si el producto de Firestore no tiene imagen propia (no tiene
+  /// `imageUrl` o usa la imagen genérica), toma la imagen del catálogo
+  /// local buscándolo por id o por nombre.
+  Product _withLocalImage(Product product) {
+    final current = product.imageAsset.trim();
+    if (current.isNotEmpty && current != _giftImage) return product;
+
+    final name = _normalize(product.name);
+    for (final local in getProducts()) {
+      final matches = local.id == product.id || _normalize(local.name) == name;
+      if (!matches) continue;
+      if (local.imageAsset == _giftImage) return product;
+      return Product(
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        description: product.description,
+        price: product.price,
+        imageAsset: local.imageAsset,
+        active: product.active,
+        stock: product.stock,
+      );
+    }
+    return product;
+  }
+
+  static String _normalize(String value) {
+    const accents = {'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u'};
+    var result = value.trim().toLowerCase();
+    accents.forEach((from, to) => result = result.replaceAll(from, to));
+    return result;
   }
 
   Future<void> saveProduct(Product product) async {
@@ -99,7 +136,7 @@ class ProductRepository {
       description:
           'Flores seleccionadas y envueltas con cariño en tonos azules.',
       price: 460,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/ramo_azul.jpg',
     ),
     Product(
       id: 'cartera-clasica',
@@ -107,7 +144,7 @@ class ProductRepository {
       category: 'Carteras',
       description: 'Una cartera práctica y elegante, el detalle ideal para todos los días.',
       price: 380,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/cartera_clasica.jpg',
     ),
     Product(
       id: 'cartera-azul',
@@ -116,7 +153,7 @@ class ProductRepository {
       description:
           'Diseño atemporal en azul marino para llevar todo lo importante.',
       price: 420,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/cartera_azul.jpg',
     ),
     Product(
       id: 'bolso-urbano',
@@ -125,7 +162,7 @@ class ProductRepository {
       description:
           'Un bolso versátil con espacio para acompañarte en cada aventura.',
       price: 690,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/bolso_urbano.jpg',
     ),
     Product(
       id: 'bolso-mini',
@@ -134,7 +171,7 @@ class ProductRepository {
       description:
           'Un accesorio ligero y encantador para ocasiones especiales.',
       price: 550,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/bolso_mini.webp',
     ),
     Product(
       id: 'bufanda-suave',
@@ -142,7 +179,7 @@ class ProductRepository {
       category: 'Ropa',
       description: 'Suave al tacto y perfecta para regalar un abrazo en los días frescos.',
       price: 340,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/bufanda_suave.webp',
     ),
     Product(
       id: 'sueter-comodo',
