@@ -20,156 +20,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   static const _categories = ['Ramos', 'Carteras', 'Bolsos', 'Ropa'];
 
   Future<void> _openProductDialog([Product? existing]) async {
-    final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final descCtrl = TextEditingController(text: existing?.description ?? '');
-    final priceCtrl = TextEditingController(
-      text: existing != null ? existing.price.toStringAsFixed(0) : '',
-    );
-    final stockCtrl = TextEditingController(
-      text: existing != null ? existing.stock?.toString() ?? '' : '0',
-    );
-    final imageCtrl = TextEditingController(
-      text: existing?.imageAsset ?? 'assets/images/regalo_azul.png',
-    );
-    var category = existing != null && _categories.contains(existing.category)
-        ? existing.category
-        : _categories.first;
-    var active = existing?.active ?? true;
-
+    // El formulario vive en su propio widget (_ProductFormDialog), que
+    // libera sus controladores en dispose(), cuando el diálogo ya terminó
+    // su animación de cierre. Antes se liberaban aquí mismo y la app
+    // fallaba con "_dependents.isEmpty is not true".
     final saved = await showDialog<Product>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(
-            existing == null ? 'Nuevo producto' : 'Editar producto',
-            style: const TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Nombre'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Ingresa un nombre.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Categoría'),
-                    items: _categories
-                        .map(
-                          (item) =>
-                              DropdownMenuItem(value: item, child: Text(item)),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => category = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: priceCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Precio'),
-                    validator: (value) {
-                      final parsed = double.tryParse(value?.trim() ?? '');
-                      if (parsed == null || parsed < 0) {
-                        return 'Ingresa un precio válido.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: stockCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Unidades disponibles',
-                      helperText: 'Déjalo vacío para no limitar existencias.',
-                    ),
-                    validator: (value) {
-                      final rawValue = value?.trim() ?? '';
-                      if (rawValue.isEmpty) return null;
-                      final parsed = int.tryParse(rawValue);
-                      if (parsed == null || parsed < 0) {
-                        return 'Ingresa una cantidad entera igual o mayor a 0.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: descCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Descripción'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Ingresa una descripción.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: imageCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Imagen (asset o URL)',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Producto activo'),
-                    value: active,
-                    onChanged: (value) => setDialogState(() => active = value),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                Navigator.of(dialogContext).pop(
-                  Product(
-                    id: existing?.id ?? '',
-                    name: nameCtrl.text.trim(),
-                    category: category,
-                    description: descCtrl.text.trim(),
-                    price: double.parse(priceCtrl.text.trim()),
-                    imageAsset: imageCtrl.text.trim(),
-                    active: active,
-                    stock: int.tryParse(stockCtrl.text.trim()),
-                  ),
-                );
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) =>
+          _ProductFormDialog(existing: existing, categories: _categories),
     );
-
-    nameCtrl.dispose();
-    descCtrl.dispose();
-    priceCtrl.dispose();
-    stockCtrl.dispose();
-    imageCtrl.dispose();
 
     if (saved == null || !mounted) return;
 
@@ -535,6 +394,185 @@ class _OrdersTab extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _ProductFormDialog extends StatefulWidget {
+  const _ProductFormDialog({required this.categories, this.existing});
+
+  final Product? existing;
+  final List<String> categories;
+
+  @override
+  State<_ProductFormDialog> createState() => _ProductFormDialogState();
+}
+
+class _ProductFormDialogState extends State<_ProductFormDialog> {
+  final formKey = GlobalKey<FormState>();
+  late final TextEditingController nameCtrl;
+  late final TextEditingController descCtrl;
+  late final TextEditingController priceCtrl;
+  late final TextEditingController stockCtrl;
+  late final TextEditingController imageCtrl;
+  late String category;
+  late bool active;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    nameCtrl = TextEditingController(text: existing?.name ?? '');
+    descCtrl = TextEditingController(text: existing?.description ?? '');
+    priceCtrl = TextEditingController(
+      text: existing != null ? existing.price.toStringAsFixed(0) : '',
+    );
+    stockCtrl = TextEditingController(
+      text: existing != null ? existing.stock?.toString() ?? '' : '0',
+    );
+    imageCtrl = TextEditingController(
+      text: existing?.imageAsset ?? 'assets/images/regalo_azul.png',
+    );
+    category =
+        existing != null && widget.categories.contains(existing.category)
+        ? existing.category
+        : widget.categories.first;
+    active = existing?.active ?? true;
+  }
+
+  @override
+  void dispose() {
+    nameCtrl.dispose();
+    descCtrl.dispose();
+    priceCtrl.dispose();
+    stockCtrl.dispose();
+    imageCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.existing == null ? 'Nuevo producto' : 'Editar producto',
+        style: const TextStyle(
+          color: AppColors.navy,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Ingresa un nombre.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                decoration: const InputDecoration(labelText: 'Categoría'),
+                items: widget.categories
+                    .map(
+                      (item) =>
+                          DropdownMenuItem(value: item, child: Text(item)),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => category = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: priceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Precio'),
+                validator: (value) {
+                  final parsed = double.tryParse(value?.trim() ?? '');
+                  if (parsed == null || parsed < 0) {
+                    return 'Ingresa un precio válido.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: stockCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Unidades disponibles',
+                  helperText: 'Déjalo vacío para no limitar existencias.',
+                ),
+                validator: (value) {
+                  final rawValue = value?.trim() ?? '';
+                  if (rawValue.isEmpty) return null;
+                  final parsed = int.tryParse(rawValue);
+                  if (parsed == null || parsed < 0) {
+                    return 'Ingresa una cantidad entera igual o mayor a 0.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: descCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Descripción'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Ingresa una descripción.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: imageCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Imagen (asset o URL)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Producto activo'),
+                value: active,
+                onChanged: (value) => setState(() => active = value),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (!formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(
+              Product(
+                id: widget.existing?.id ?? '',
+                name: nameCtrl.text.trim(),
+                category: category,
+                description: descCtrl.text.trim(),
+                price: double.parse(priceCtrl.text.trim()),
+                imageAsset: imageCtrl.text.trim(),
+                active: active,
+                stock: int.tryParse(stockCtrl.text.trim()),
+              ),
+            );
+          },
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }
