@@ -106,6 +106,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  product.stock == null
+                      ? 'Existencias sin límite registrado'
+                      : 'Disponibles: ${product.stock}',
+                  style: const TextStyle(color: AppColors.blue),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   product.description,

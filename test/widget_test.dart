@@ -172,12 +172,18 @@ void main() {
     expect(find.text('Para: Alex'), findsOneWidget);
     expect(find.text('Total:'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Agregar una unidad'));
+    await tester.pumpAndSettle();
+    expect(find.text('Subtotal: \$1040.00'), findsOneWidget);
+    expect(find.text('\$1040.00'), findsOneWidget);
+
     await tester.tap(find.text('Finalizar pedido'));
     await tester.pumpAndSettle();
     expect(find.text('PEDIDO LISTO'), findsOneWidget);
     expect(find.text('FOLIO 00000000'), findsOneWidget);
     expect(orderRepository.savedItems, hasLength(1));
     expect(orderRepository.savedItems!.single.recipient, 'Alex');
+    expect(orderRepository.savedItems!.single.quantity, 2);
     expect(orderRepository.savedUserId, 'user-1');
   });
 

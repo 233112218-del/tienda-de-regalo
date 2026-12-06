@@ -41,7 +41,7 @@ class FirestoreOrderRepository implements OrderRepository {
 
     final total = items.fold<double>(
       0,
-      (amount, item) => amount + item.product.price,
+      (amount, item) => amount + item.product.price * item.quantity,
     );
     final payload = <String, dynamic>{
       'items': items
@@ -51,6 +51,7 @@ class FirestoreOrderRepository implements OrderRepository {
               'name': item.product.name,
               'category': item.product.category,
               'price': item.product.price,
+              'quantity': item.quantity,
               'recipient': item.recipient,
               'dedication': item.dedication,
             },

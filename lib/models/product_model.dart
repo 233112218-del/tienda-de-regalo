@@ -7,6 +7,7 @@ class Product {
     required this.price,
     required this.imageAsset,
     this.active = true,
+    this.stock,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class Product {
   final double price;
   final String imageAsset;
   final bool active;
+  final int? stock;
 
   factory Product.fromFirestore(String id, Map<String, dynamic> data) {
     final name = data['name'];
@@ -24,6 +26,18 @@ class Product {
     final price = data['price'];
     final image = data['imageUrl'] ?? data['imageAsset'];
     final active = data['active'];
+    final rawStock = data['stock'];
+    final int? stock;
+
+    if (rawStock == null) {
+      stock = null;
+    } else if (rawStock is num &&
+        rawStock >= 0 &&
+        rawStock == rawStock.toInt()) {
+      stock = rawStock.toInt();
+    } else {
+      throw FormatException('El stock del producto "$id" es inválido.');
+    }
 
     if (name is! String ||
         category is! String ||
@@ -41,6 +55,7 @@ class Product {
       price: price.toDouble(),
       imageAsset: image as String? ?? 'assets/images/regalo_azul.png',
       active: active is bool ? active : true,
+      stock: stock,
     );
   }
 }

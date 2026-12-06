@@ -101,9 +101,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor: AppColors.lightBlue.withValues(
-                      alpha: 0.3,
-                    ),
+                    backgroundColor: AppColors.lightBlue.withValues(alpha: 0.3),
                     child: Icon(
                       user.isAdmin
                           ? Icons.admin_panel_settings
@@ -185,10 +183,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(
-                  Icons.logout,
-                  color: Colors.redAccent,
-                ),
+                leading: const Icon(Icons.logout, color: Colors.redAccent),
                 title: const Text(
                   'Cerrar sesión',
                   style: TextStyle(color: Colors.redAccent),
@@ -259,8 +254,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
               tooltip: 'Carrito',
               onPressed: _openCart,
               icon: Badge(
-                isLabelVisible: cart.items.isNotEmpty,
-                label: Text('${cart.items.length}'),
+                isLabelVisible: cart.itemCount > 0,
+                label: Text('${cart.itemCount}'),
                 child: const Icon(Icons.shopping_cart_outlined),
               ),
             ),
@@ -447,6 +442,17 @@ class _ProductCard extends StatelessWidget {
                       style: const TextStyle(
                         color: AppColors.ink,
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      product.stock == null
+                          ? 'Existencias sin límite'
+                          : 'Disponibles: ${product.stock}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 11,
                       ),
                     ),
                   ],
