@@ -210,4 +210,59 @@ void main() {
     );
     expect(cart.items, hasLength(1));
   });
+
+  testWidgets('permite agregar más productos directamente desde el carrito', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final productRepo = _LocalProductRepository();
+    final cart = CartProvider()
+      ..addItem(
+        productRepo.getProducts().first,
+        recipient: 'Alex',
+        dedication: 'Con cariño',
+      );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CartProvider>.value(value: cart),
+          Provider<ProductRepository>.value(value: productRepo),
+          Provider<OrderRepository>.value(value: _TestOrderRepository()),
+        ],
+        child: const MaterialApp(home: CartScreen()),
+      ),
+    );
+
+    expect(find.text('Ramo Primavera'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Agregar otro igual'));
+    await tester.pumpAndSettle();
+    expect(cart.items, hasLength(2));
+    expect(find.text('\$1040.00'), findsOneWidget);
+
+    await tester.tap(find.text('Agregar más productos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Agregar productos al carrito'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Cartera Clásica');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Elegir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Personalizar regalo'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Sofía');
+    await tester.tap(find.text('Agregar al carrito'));
+    await tester.pumpAndSettle();
+
+    expect(cart.items, hasLength(3));
+    expect(find.text('Cartera Clásica'), findsOneWidget);
+    expect(find.text('Para: Sofía'), findsOneWidget);
+    expect(find.text('\$1420.00'), findsOneWidget);
+  });
 }
