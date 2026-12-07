@@ -127,7 +127,7 @@ class ProductRepository {
           'Un ramo lleno de color para celebrar esos momentos que merecen '
           'quedarse en la memoria.',
       price: 520,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/ramo_primavera.jpg',
     ),
     Product(
       id: 'ramo-azul',
@@ -171,7 +171,7 @@ class ProductRepository {
       description:
           'Un accesorio ligero y encantador para ocasiones especiales.',
       price: 550,
-      imageAsset: 'assets/images/bolso_mini.webp',
+      imageAsset: 'assets/images/bolso_mini.jpg',
     ),
     Product(
       id: 'bufanda-suave',
@@ -179,7 +179,7 @@ class ProductRepository {
       category: 'Ropa',
       description: 'Suave al tacto y perfecta para regalar un abrazo en los días frescos.',
       price: 340,
-      imageAsset: 'assets/images/bufanda_suave.webp',
+      imageAsset: 'assets/images/bufanda_suave.jpg',
     ),
     Product(
       id: 'sueter-comodo',
@@ -187,7 +187,7 @@ class ProductRepository {
       category: 'Ropa',
       description: 'Una prenda cómoda y cálida para disfrutar cada temporada.',
       price: 780,
-      imageAsset: _giftImage,
+      imageAsset: 'assets/images/sueter_comodo.jpg',
     ),
     Product(
       id: 'bufanda-larga',
@@ -196,7 +196,7 @@ class ProductRepository {
       description:
           'Una bufanda elegante y larga que añade estilo a cualquier atuendo.',
       price: 410,
-      imageAsset: 'assets/images/bufanda-larga.png',
+      imageAsset: 'assets/images/bufanda_larga',
     ),
   ];
 }
