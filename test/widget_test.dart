@@ -248,7 +248,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Agregar otro igual'));
     await tester.pumpAndSettle();
-    expect(cart.items, hasLength(2));
+    // El mismo regalo (mismo destinatario y dedicatoria) se suma a la
+    // misma línea: 1 línea con 2 unidades.
+    expect(cart.items, hasLength(1));
+    expect(cart.itemCount, 2);
     expect(find.text('\$1040.00'), findsOneWidget);
 
     await tester.tap(find.text('Agregar más productos'));
@@ -266,7 +269,8 @@ void main() {
     await tester.tap(find.text('Agregar al carrito'));
     await tester.pumpAndSettle();
 
-    expect(cart.items, hasLength(3));
+    expect(cart.items, hasLength(2));
+    expect(cart.itemCount, 3);
     expect(find.text('Cartera Clásica'), findsOneWidget);
     expect(find.text('Para: Sofía'), findsOneWidget);
     expect(find.text('\$1420.00'), findsOneWidget);

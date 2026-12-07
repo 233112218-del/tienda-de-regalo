@@ -9,6 +9,7 @@ import 'features/favorites/favorites_provider.dart';
 import 'features/splash/splash_screen.dart';
 import 'firebase_options.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/favorites_repository.dart';
 import 'repositories/order_repository.dart';
 import 'repositories/product_repository.dart';
 
@@ -21,7 +22,10 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => CartProvider()),
-        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+        ChangeNotifierProvider(
+          create: (_) =>
+              FavoritesProvider(repository: FirestoreFavoritesRepository()),
+        ),
       ],
       child: const TiendaRegalosApp(),
     ),

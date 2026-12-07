@@ -11,6 +11,7 @@ import '../admin/admin_panel_screen.dart';
 import '../auth/auth_provider.dart';
 import '../cart/cart_screen.dart';
 import '../favorites/favorites_provider.dart';
+import '../favorites/favorites_screen.dart';
 import '../orders/my_orders_screen.dart';
 import '../product_detail/product_detail_screen.dart';
 
@@ -46,6 +47,32 @@ class _CatalogScreenState extends State<CatalogScreen> {
         return matchesCategory && matchesSearch;
       }).toList();
 
+  FavoritesProvider? _favorites;
+
+  @override
+  void initState() {
+    super.initState();
+    // Se conecta después del primer cuadro para no notificar cambios
+    // mientras Flutter está construyendo la pantalla.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final uid = context.read<AuthProvider>().user?.uid;
+      _favorites = context.read<FavoritesProvider>()
+        ..bindUser(uid)
+        ..addListener(_showFavoritesError);
+    });
+  }
+
+  void _showFavoritesError() {
+    final favorites = _favorites;
+    final error = favorites?.lastError;
+    if (favorites == null || error == null || !mounted) return;
+    favorites.clearError();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error)));
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -54,8 +81,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   void dispose() {
+    _favorites?.removeListener(_showFavoritesError);
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _openFavorites() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
   }
 
   void _openCart() {
@@ -171,6 +204,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     _openAdminPanel();
                   },
                 ),
+              ListTile(
+                leading: const Icon(
+                  Icons.favorite_border,
+                  color: AppColors.navy,
+                ),
+                title: const Text('Mis favoritos'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _openFavorites();
+                },
+              ),
               ListTile(
                 leading: const Icon(
                   Icons.receipt_long_outlined,
@@ -447,12 +491,19 @@ class _ProductCard extends StatelessWidget {
                     Text(
                       product.stock == null
                           ? 'Existencias sin límite'
+                          : product.stock == 0
+                          ? 'Agotado'
                           : 'Disponibles: ${product.stock}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
+                      style: TextStyle(
+                        color: product.stock == 0
+                            ? Colors.redAccent
+                            : AppColors.ink,
                         fontSize: 11,
+                        fontWeight: product.stock == 0
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                     ),
                   ],

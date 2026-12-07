@@ -57,6 +57,26 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _addOneMore(CartProvider cart, CartItem item) {
+    final added = cart.increaseQuantity(item);
+    if (!added) _showMessage(stockLimitMessage(item.product));
+  }
+
+  void _addSameGift(CartProvider cart, CartItem item) {
+    final added = cart.addItem(
+      item.product,
+      recipient: item.recipient,
+      dedication: item.dedication,
+    );
+    if (!added) _showMessage(stockLimitMessage(item.product));
+  }
+
   Future<void> _checkout(CartProvider cart) async {
     if (_isSubmitting || cart.items.isEmpty) return;
 
@@ -75,6 +95,9 @@ class _CartScreenState extends State<CartScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => ConfirmationScreen(orderId: orderId)),
       );
+    } on OutOfStockException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
     } on FirebaseException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -269,10 +292,12 @@ class _CartScreenState extends State<CartScreen> {
                                 IconButton(
                                   tooltip: 'Agregar una unidad',
                                   visualDensity: VisualDensity.compact,
-                                  onPressed: () => cart.increaseQuantity(item),
-                                  icon: const Icon(
+                                  onPressed: () => _addOneMore(cart, item),
+                                  icon: Icon(
                                     Icons.add_circle_outline,
-                                    color: AppColors.navy,
+                                    color: cart.canAddMore(item.product)
+                                        ? AppColors.navy
+                                        : Colors.grey,
                                   ),
                                 ),
                               ],
@@ -282,14 +307,12 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                       IconButton(
                         tooltip: 'Agregar otro igual',
-                        onPressed: () => cart.addItem(
-                          item.product,
-                          recipient: item.recipient,
-                          dedication: item.dedication,
-                        ),
-                        icon: const Icon(
+                        onPressed: () => _addSameGift(cart, item),
+                        icon: Icon(
                           Icons.add_circle_outline,
-                          color: AppColors.blue,
+                          color: cart.canAddMore(item.product)
+                              ? AppColors.blue
+                              : Colors.grey,
                         ),
                       ),
                       IconButton(
@@ -422,11 +445,17 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     final product = _selectedProduct;
     if (product == null || !_formKey.currentState!.validate()) return;
 
-    context.read<CartProvider>().addItem(
+    final added = context.read<CartProvider>().addItem(
       product,
       recipient: _recipientController.text.trim(),
       dedication: _dedicationController.text.trim(),
     );
+    if (!added) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(stockLimitMessage(product))));
+      return;
+    }
     Navigator.of(context).pop(product.name);
   }
 
@@ -553,6 +582,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                 return const Center(child: CircularProgressIndicator());
               }
 
+              final cart = context.watch<CartProvider>();
               final products = _filterProducts(snapshot.data!);
               if (products.isEmpty) {
                 return const Center(
@@ -569,6 +599,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final product = products[index];
+                  final available = cart.canAddMore(product);
                   return Material(
                     color: Colors.white,
                     shape: RoundedRectangleBorder(
@@ -577,7 +608,9 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => setState(() => _selectedProduct = product),
+                      onTap: available
+                          ? () => setState(() => _selectedProduct = product)
+                          : null,
                       child: Padding(
                         padding: const EdgeInsets.all(10),
                         child: Row(
@@ -615,12 +648,26 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  if (!available)
+                                    Text(
+                                      product.stock == 0
+                                          ? 'Agotado'
+                                          : 'Ya tienes todas las disponibles',
+                                      style: const TextStyle(
+                                        color: Colors.redAccent,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
                             ElevatedButton(
-                              onPressed: () =>
-                                  setState(() => _selectedProduct = product),
+                              onPressed: available
+                                  ? () => setState(
+                                      () => _selectedProduct = product,
+                                    )
+                                  : null,
                               child: const Text('Elegir'),
                             ),
                           ],

@@ -32,11 +32,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   void _continue() {
     if (!_formKey.currentState!.validate()) return;
-    context.read<CartProvider>().addItem(
+    final added = context.read<CartProvider>().addItem(
       widget.product,
       recipient: _recipientController.text.trim(),
       dedication: _dedicationController.text.trim(),
     );
+    if (!added) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(stockLimitMessage(widget.product))),
+        );
+      return;
+    }
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const CartScreen()));
   }
@@ -44,6 +52,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final soldOut = product.stock == 0;
+    final reachedLimit =
+        !soldOut && !context.watch<CartProvider>().canAddMore(product);
     return Scaffold(
       appBar: AppBar(
         title: Text(product.name),
@@ -110,9 +121,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Text(
                   product.stock == null
                       ? 'Existencias sin límite registrado'
+                      : soldOut
+                      ? 'Agotado'
                       : 'Disponibles: ${product.stock}',
-                  style: const TextStyle(color: AppColors.blue),
+                  style: TextStyle(
+                    color: soldOut ? Colors.redAccent : AppColors.blue,
+                    fontWeight: soldOut ? FontWeight.bold : FontWeight.normal,
+                  ),
                 ),
+                if (reachedLimit)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Ya tienes en tu carrito todas las unidades disponibles.',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 Text(
                   product.description,
@@ -149,8 +173,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         child: SizedBox(
           height: 56,
           child: ElevatedButton(
-            onPressed: _continue,
-            child: const Text('Continuar'),
+            onPressed: soldOut || reachedLimit ? null : _continue,
+            child: Text(soldOut ? 'Agotado' : 'Continuar'),
           ),
         ),
       ),

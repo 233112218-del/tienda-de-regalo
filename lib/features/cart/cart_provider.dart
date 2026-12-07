@@ -36,11 +36,29 @@ class CartProvider extends ChangeNotifier {
     (total, current) => total + current.product.price * current.quantity,
   );
 
-  void addItem(
+  /// Unidades de un producto que ya están en el carrito, sumando todas
+  /// las líneas (el mismo producto puede ir con distintas dedicatorias).
+  int quantityOf(String productId) => _items
+      .where((item) => item.product.id == productId)
+      .fold(0, (total, item) => total + item.quantity);
+
+  /// Indica si se puede agregar una unidad más del producto sin pasar
+  /// las existencias. `stock == null` significa que no hay límite.
+  bool canAddMore(Product product) {
+    final stock = product.stock;
+    if (stock == null) return true;
+    return quantityOf(product.id) < stock;
+  }
+
+  /// Agrega una unidad. Devuelve `false` si ya no hay existencias
+  /// suficientes y no se agregó nada.
+  bool addItem(
     Product product, {
     required String recipient,
     required String dedication,
   }) {
+    if (!canAddMore(product)) return false;
+
     final index = _items.indexWhere(
       (item) =>
           item.product.id == product.id &&
@@ -61,13 +79,18 @@ class CartProvider extends ChangeNotifier {
       );
     }
     notifyListeners();
+    return true;
   }
 
-  void increaseQuantity(CartItem item) {
+  /// Suma una unidad a la línea. Devuelve `false` si se llegó al límite
+  /// de existencias.
+  bool increaseQuantity(CartItem item) {
     final index = _items.indexOf(item);
-    if (index == -1) return;
+    if (index == -1) return false;
+    if (!canAddMore(item.product)) return false;
     _items[index] = item.copyWith(quantity: item.quantity + 1);
     notifyListeners();
+    return true;
   }
 
   void decreaseQuantity(CartItem item) {
@@ -90,4 +113,13 @@ class CartProvider extends ChangeNotifier {
     _items.clear();
     notifyListeners();
   }
+}
+
+/// Mensaje estándar cuando se intenta pasar las existencias.
+String stockLimitMessage(Product product) {
+  final stock = product.stock ?? 0;
+  if (stock == 0) return '"${product.name}" está agotado.';
+  return stock == 1
+      ? 'Solo hay 1 unidad disponible de "${product.name}".'
+      : 'Solo hay $stock unidades disponibles de "${product.name}".';
 }
