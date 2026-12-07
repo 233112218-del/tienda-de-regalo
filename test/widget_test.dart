@@ -185,6 +185,13 @@ void main() {
     expect(orderRepository.savedItems!.single.recipient, 'Alex');
     expect(orderRepository.savedItems!.single.quantity, 2);
     expect(orderRepository.savedUserId, 'user-1');
+
+    // Desde la confirmación se puede regresar al catálogo.
+    expect(find.text('Volver al carrito'), findsOneWidget);
+    await tester.tap(find.text('Ir al inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explora por categoría'), findsOneWidget);
+    expect(find.text('PEDIDO LISTO'), findsNothing);
   });
 
   testWidgets('conserva el carrito cuando Firestore rechaza el pedido', (
