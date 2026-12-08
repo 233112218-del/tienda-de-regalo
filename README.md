@@ -9,6 +9,23 @@ flutter pub get
 flutter run
 ```
 
+## Android
+
+Para verificar la configuración y compilar una APK de prueba:
+
+```powershell
+flutter doctor -v
+flutter build apk --debug
+```
+
+La APK resultante se genera en `build/app/outputs/flutter-apk/app-debug.apk`.
+
+Para generar una APK release:
+
+```powershell
+flutter build apk --release
+```
+
 ## Firebase Authentication & Roles
 
 1. In Firebase Console, open **Authentication -> Sign-in method** and enable **Email/Password**.
