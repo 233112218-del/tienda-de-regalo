@@ -62,6 +62,13 @@ class OrderRecord {
     'cancelled',
   ];
 
+  /// Estados finales: un pedido entregado o cancelado ya no puede cambiar.
+  static const finalStatuses = <String>{'delivered', 'cancelled'};
+
+  static bool isFinalStatus(String status) => finalStatuses.contains(status);
+
+  bool get isLocked => isFinalStatus(status);
+
   static String statusLabel(String status) {
     return switch (status) {
       'pending' => 'Pendiente',

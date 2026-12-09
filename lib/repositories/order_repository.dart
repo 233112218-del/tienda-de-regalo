@@ -180,6 +180,17 @@ class FirestoreOrderRepository implements OrderRepository {
 
   @override
   Future<void> updateOrderStatus(String orderId, String status) async {
-    await _orders.doc(orderId).update({'status': status});
+    final ref = _orders.doc(orderId);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(ref);
+      final current = snapshot.data()?['status'] as String? ?? 'pending';
+      if (OrderRecord.isFinalStatus(current)) {
+        throw StateError(
+          'El pedido ya está ${OrderRecord.statusLabel(current).toLowerCase()} '
+          'y no se puede cambiar.',
+        );
+      }
+      transaction.update(ref, {'status': status});
+    });
   }
 }

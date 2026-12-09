@@ -343,25 +343,67 @@ class _OrdersTab extends StatelessWidget {
                           ),
                         ),
                       ),
-                      DropdownButton<String>(
-                        value:
-                            OrderRecord.availableStatuses.contains(order.status)
-                            ? order.status
-                            : 'pending',
-                        items: OrderRecord.availableStatuses
-                            .map(
-                              (status) => DropdownMenuItem(
-                                value: status,
-                                child: Text(OrderRecord.statusLabel(status)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null && value != order.status) {
+                      if (order.isLocked)
+                        Chip(
+                          avatar: Icon(
+                            order.status == 'delivered'
+                                ? Icons.check_circle
+                                : Icons.cancel,
+                            size: 18,
+                            color: order.status == 'delivered'
+                                ? Colors.green
+                                : Colors.redAccent,
+                          ),
+                          label: Text(OrderRecord.statusLabel(order.status)),
+                          backgroundColor: Colors.white,
+                        )
+                      else
+                        DropdownButton<String>(
+                          value:
+                              OrderRecord.availableStatuses.contains(order.status)
+                              ? order.status
+                              : 'pending',
+                          items: OrderRecord.availableStatuses
+                              .map(
+                                (status) => DropdownMenuItem(
+                                  value: status,
+                                  child: Text(OrderRecord.statusLabel(status)),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) async {
+                            if (value == null || value == order.status) return;
+                            if (OrderRecord.isFinalStatus(value)) {
+                              final confirmar = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: Text(
+                                    'Marcar como '
+                                    '${OrderRecord.statusLabel(value).toLowerCase()}',
+                                  ),
+                                  content: const Text(
+                                    'Después ya no podrás cambiar el estado '
+                                    'de este pedido. ¿Quieres continuar?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
+                                      child: const Text('Cancelar'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
+                                      child: const Text('Sí, continuar'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmar != true) return;
+                            }
                             onStatusChanged(order.id, value);
-                          }
-                        },
-                      ),
+                          },
+                        ),
                     ],
                   ),
                   if ((order.userEmail ?? '').isNotEmpty)

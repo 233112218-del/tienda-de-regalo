@@ -310,22 +310,50 @@ class _CatalogScreenState extends State<CatalogScreen> {
       body: PolkaDotBackground(
         child: SafeArea(
           top: false,
-          child: Column(
+          child: StreamBuilder<List<Product>>(
+            stream: _productsStream,
+            builder: (context, snapshot) {
+          final allProducts = snapshot.data ?? const <Product>[];
+          final countByCategory = <String, int>{};
+          for (final product in allProducts) {
+            countByCategory[product.category] =
+                (countByCategory[product.category] ?? 0) + 1;
+          }
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
-                child: Text(
-                  'Explora por categoría',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text(
+                      'Explora por categoría',
+                      style: TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    if (snapshot.hasData)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          '${allProducts.length} '
+                          '${allProducts.length == 1 ? 'producto' : 'productos'} en total',
+                          style: const TextStyle(
+                            color: AppColors.blue,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               SizedBox(
-                height: 112,
+                height: 130,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
@@ -343,15 +371,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         ),
                         child: Column(
                           children: [
-                            CircleAvatar(
-                              radius: 32,
-                              backgroundColor: selected
-                                  ? AppColors.navy
-                                  : Colors.white,
-                              child: Icon(
-                                _categoryIcons[index],
-                                color: selected ? Colors.white : AppColors.blue,
-                                size: 28,
+                            Badge(
+                              isLabelVisible: snapshot.hasData,
+                              backgroundColor: AppColors.navy,
+                              textColor: Colors.white,
+                              offset: const Offset(-2, 2),
+                              label: Text('${countByCategory[category] ?? 0}'),
+                              child: CircleAvatar(
+                                radius: 32,
+                                backgroundColor: selected
+                                    ? AppColors.navy
+                                    : Colors.white,
+                                child: Icon(
+                                  _categoryIcons[index],
+                                  color:
+                                      selected ? Colors.white : AppColors.blue,
+                                  size: 28,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 7),
@@ -364,6 +400,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 fontSize: 12,
                               ),
                             ),
+                            if (snapshot.hasData)
+                              Text(
+                                '${countByCategory[category] ?? 0} '
+                                '${(countByCategory[category] ?? 0) == 1 ? 'producto' : 'productos'}',
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: AppColors.blue,
+                                  fontSize: 11,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -383,9 +429,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
               Expanded(
-                child: StreamBuilder<List<Product>>(
-                  stream: _productsStream,
-                  builder: (context, snapshot) {
+                child: Builder(
+                  builder: (context) {
                     if (snapshot.hasError) {
                       return Center(
                         child: Padding(
@@ -428,6 +473,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
             ],
+          );
+            },
           ),
         ),
       ),
