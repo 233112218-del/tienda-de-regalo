@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../core/widgets/product_artwork.dart';
 import '../../models/product_model.dart';
@@ -37,10 +38,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           stream: _productsStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return _Message(
-                icon: Icons.cloud_off,
-                text:
-                    'No se pudieron cargar los productos.\n${snapshot.error}',
+              return ErrorView(
+                title: 'No se pudieron cargar tus favoritos',
+                error: snapshot.error,
+                onRetry: () => setState(() {
+                  _productsStream =
+                      context.read<ProductRepository>().watchProducts();
+                }),
               );
             }
             if (!snapshot.hasData) {

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/error_messages.dart';
+import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
@@ -38,7 +40,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       _showSnackBar('Producto guardado correctamente.');
     } catch (error) {
       if (!mounted) return;
-      _showSnackBar('Error al guardar el producto: $error');
+      _showSnackBar('No se pudo guardar el producto. ${friendlyError(error)}');
     }
   }
 
@@ -69,7 +71,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       _showSnackBar('Producto eliminado.');
     } catch (error) {
       if (!mounted) return;
-      _showSnackBar('No se pudo eliminar: $error');
+      _showSnackBar('No se pudo eliminar el producto. ${friendlyError(error)}');
     }
   }
 
@@ -127,7 +129,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     );
                   } catch (error) {
                     if (mounted) {
-                      _showSnackBar('Error al actualizar estado: $error');
+                      _showSnackBar('No se pudo actualizar el estado. ${friendlyError(error)}');
                     }
                   }
                 },
@@ -144,7 +146,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     }
                   } catch (error) {
                     if (mounted) {
-                      _showSnackBar('No se pudo actualizar el pedido: $error');
+                      _showSnackBar('No se pudo actualizar el pedido. ${friendlyError(error)}');
                     }
                   }
                 },
@@ -188,15 +190,9 @@ class _ProductsTab extends StatelessWidget {
       stream: stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Error al cargar productos:\n${snapshot.error}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.navy),
-              ),
-            ),
+          return ErrorView(
+            title: 'No se pudieron cargar los productos',
+            error: snapshot.error,
           );
         }
         if (!snapshot.hasData) {
@@ -289,15 +285,9 @@ class _OrdersTab extends StatelessWidget {
       stream: stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Error al cargar pedidos:\n${snapshot.error}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.navy),
-              ),
-            ),
+          return ErrorView(
+            title: 'No se pudieron cargar los pedidos',
+            error: snapshot.error,
           );
         }
         if (!snapshot.hasData) {

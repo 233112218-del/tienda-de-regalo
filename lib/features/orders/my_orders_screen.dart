@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../models/order_model.dart';
 import '../../repositories/order_repository.dart';
@@ -30,15 +31,9 @@ class MyOrdersScreen extends StatelessWidget {
                 ),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'No se pudieron cargar tus pedidos:\n${snapshot.error}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.navy),
-                        ),
-                      ),
+                    return ErrorView(
+                      title: 'No se pudieron cargar tus pedidos',
+                      error: snapshot.error,
                     );
                   }
                   if (!snapshot.hasData) {

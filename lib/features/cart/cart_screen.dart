@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/error_messages.dart';
+import '../../core/widgets/error_view.dart';
 import '../../core/widgets/product_artwork.dart';
 import '../../models/app_user.dart';
 import '../../models/product_model.dart';
@@ -103,8 +105,7 @@ class _CartScreenState extends State<CartScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'No se pudo guardar el pedido en Firebase: '
-            '${error.message ?? error.code}',
+            'No se pudo guardar el pedido. ${friendlyError(error)}',
           ),
         ),
       );
@@ -404,7 +405,7 @@ class _AddProductSheet extends StatefulWidget {
 class _AddProductSheetState extends State<_AddProductSheet> {
   static const _categories = ['Todos', 'Ramos', 'Carteras', 'Bolsos', 'Ropa'];
 
-  late final Stream<List<Product>> _productsStream;
+  late Stream<List<Product>> _productsStream;
   final _searchController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _recipientController = TextEditingController();
@@ -567,15 +568,12 @@ class _AddProductSheetState extends State<_AddProductSheet> {
             stream: _productsStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No se pudieron cargar los productos:\n${snapshot.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.navy),
-                    ),
-                  ),
+                return ErrorView(
+                  title: 'No se pudieron cargar los productos',
+                  error: snapshot.error,
+                  onRetry: () => setState(() {
+                    _productsStream = widget.productRepository.watchProducts();
+                  }),
                 );
               }
               if (!snapshot.hasData) {

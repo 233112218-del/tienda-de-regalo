@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../core/widgets/product_artwork.dart';
 import '../../features/cart/cart_provider.dart';
@@ -77,6 +78,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _productsStream ??= context.read<ProductRepository>().watchProducts();
+  }
+
+  void _retryProducts() {
+    setState(() {
+      _productsStream = context.read<ProductRepository>().watchProducts();
+    });
   }
 
   @override
@@ -432,16 +439,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 child: Builder(
                   builder: (context) {
                     if (snapshot.hasError) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'No se pudieron cargar los productos desde '
-                            'Firestore:\n${snapshot.error}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.navy),
-                          ),
-                        ),
+                      return ErrorView(
+                        title: 'No se pudieron cargar los productos',
+                        error: snapshot.error,
+                        onRetry: _retryProducts,
                       );
                     }
                     if (!snapshot.hasData) {
