@@ -326,7 +326,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
             countByCategory[product.category] =
                 (countByCategory[product.category] ?? 0) + 1;
           }
-          return Column(
+          // Todo el contenido (categorías + productos) se desliza junto.
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
@@ -435,43 +439,58 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                 ),
               ),
-              Expanded(
-                child: Builder(
-                  builder: (context) {
-                    if (snapshot.hasError) {
-                      return ErrorView(
+            ],
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  if (snapshot.hasError) {
+                    return SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: ErrorView(
                         title: 'No se pudieron cargar los productos',
                         error: snapshot.error,
                         onRetry: _retryProducts,
-                      );
-                    }
-                    if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
 
-                    final products = _visibleProducts(snapshot.data!);
-                    return products.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'No encontramos productos.',
-                              style: TextStyle(color: AppColors.navy),
-                            ),
-                          )
-                        : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-                            itemCount: products.length,
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 14,
-                                  mainAxisSpacing: 14,
-                                  childAspectRatio: 0.72,
-                                ),
-                            itemBuilder: (context, index) =>
-                                _ProductCard(product: products[index]),
-                          );
-                  },
-                ),
+                  final products = _visibleProducts(snapshot.data!);
+                  if (products.isEmpty) {
+                    return const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Text(
+                          'No encontramos productos.',
+                          style: TextStyle(color: AppColors.navy),
+                        ),
+                      ),
+                    );
+                  }
+                  return SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 14,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: 0.72,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _ProductCard(product: products[index]),
+                        childCount: products.length,
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           );
