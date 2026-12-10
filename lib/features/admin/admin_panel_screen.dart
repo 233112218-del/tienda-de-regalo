@@ -119,6 +119,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           child: TabBarView(
             children: [
               _ProductsTab(
+                categories: _categories,
                 onEdit: _openProductDialog,
                 onDelete: _confirmDeleteProduct,
                 onToggleActive: (product, value) async {
@@ -171,23 +172,138 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 }
 
-class _ProductsTab extends StatelessWidget {
+class _ProductsTab extends StatefulWidget {
   const _ProductsTab({
+    required this.categories,
     required this.onEdit,
     required this.onDelete,
     required this.onToggleActive,
   });
 
+  final List<String> categories;
   final ValueChanged<Product> onEdit;
   final ValueChanged<Product> onDelete;
   final void Function(Product product, bool active) onToggleActive;
 
   @override
+  State<_ProductsTab> createState() => _ProductsTabState();
+}
+
+class _ProductsTabState extends State<_ProductsTab> {
+  late final Stream<List<Product>> _stream;
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  String? _category; // null = todas
+
+  @override
+  void initState() {
+    super.initState();
+    // El stream se crea una sola vez para no reconectar a Firestore
+    // cada vez que el admin escribe en el buscador.
+    _stream = context.read<ProductRepository>().watchAllProducts();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Quita acentos y mayúsculas para que "sueter" encuentre "Suéter".
+  static String _normalize(String text) {
+    const from = 'áéíóúüñÁÉÍÓÚÜÑ';
+    const to = 'aeiouunaeiouun';
+    var result = text.toLowerCase();
+    for (var i = 0; i < from.length; i++) {
+      result = result.replaceAll(from[i], to[i]);
+    }
+    return result.trim();
+  }
+
+  List<Product> _filter(List<Product> products) {
+    final query = _normalize(_query);
+    return products.where((product) {
+      final matchesCategory =
+          _category == null || product.category == _category;
+      final matchesName =
+          query.isEmpty || _normalize(product.name).contains(query);
+      return matchesCategory && matchesName;
+    }).toList();
+  }
+
+  Widget _buildFilters(List<Product> all, int shown) {
+    final counts = <String, int>{};
+    for (final product in all) {
+      counts[product.category] = (counts[product.category] ?? 0) + 1;
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: 'Buscar producto por nombre',
+              prefixIcon: const Icon(Icons.search, color: AppColors.navy),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text('Todas (${all.length})'),
+                    selected: _category == null,
+                    onSelected: (_) => setState(() => _category = null),
+                  ),
+                ),
+                for (final category in widget.categories)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('$category (${counts[category] ?? 0})'),
+                      selected: _category == category,
+                      onSelected: (selected) => setState(
+                        () => _category = selected ? category : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Mostrando $shown de ${all.length} productos',
+            style: const TextStyle(color: AppColors.blue, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final stream = context.read<ProductRepository>().watchAllProducts();
+    final onEdit = widget.onEdit;
+    final onDelete = widget.onDelete;
+    final onToggleActive = widget.onToggleActive;
 
     return StreamBuilder<List<Product>>(
-      stream: stream,
+      stream: _stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return ErrorView(
@@ -199,8 +315,8 @@ class _ProductsTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final products = snapshot.data!;
-        if (products.isEmpty) {
+        final allProducts = snapshot.data!;
+        if (allProducts.isEmpty) {
           return const Center(
             child: Text(
               'No hay productos registrados en Firestore.',
@@ -209,8 +325,20 @@ class _ProductsTab extends StatelessWidget {
           );
         }
 
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+        final products = _filter(allProducts);
+        return Column(
+          children: [
+            _buildFilters(allProducts, products.length),
+            Expanded(
+              child: products.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Ningún producto coincide con la búsqueda.',
+                        style: TextStyle(color: AppColors.navy, fontSize: 16),
+                      ),
+                    )
+                  : ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
           itemCount: products.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
@@ -266,6 +394,9 @@ class _ProductsTab extends StatelessWidget {
               ),
             );
           },
+        ),
+            ),
+          ],
         );
       },
     );
