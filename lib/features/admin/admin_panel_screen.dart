@@ -568,7 +568,16 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
                 controller: imageCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Imagen (asset o URL)',
+                  helperText:
+                      'Ej. assets/images/ramo.jpg o https://sitio.com/foto.jpg',
                 ),
+              ),
+              const SizedBox(height: 12),
+              // Vista previa en vivo: se actualiza mientras el admin escribe.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: imageCtrl,
+                builder: (context, value, _) =>
+                    _ImagePreview(path: value.text.trim()),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
@@ -605,6 +614,88 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
           child: const Text('Guardar'),
         ),
       ],
+    );
+  }
+}
+
+/// Vista previa de la imagen del producto dentro del formulario del admin.
+class _ImagePreview extends StatelessWidget {
+  const _ImagePreview({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content;
+    if (path.isEmpty) {
+      content = const _PreviewMessage(
+        icon: Icons.image_outlined,
+        text: 'Escribe la ruta o URL para ver la imagen aquí.',
+      );
+    } else if (path.startsWith('http://') || path.startsWith('https://')) {
+      content = Image.network(
+        path,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, progress) => progress == null
+            ? child
+            : const Center(child: CircularProgressIndicator()),
+        errorBuilder: (context, error, stackTrace) => const _PreviewMessage(
+          icon: Icons.broken_image_outlined,
+          text: 'No se pudo cargar la URL. Usa un enlace directo a la imagen '
+              '(que termine en .jpg o .png).',
+        ),
+      );
+    } else {
+      content = Image.asset(
+        path,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => const _PreviewMessage(
+          icon: Icons.broken_image_outlined,
+          text: 'No se encontró la imagen. Revisa que la ruta sea exacta '
+              '(con extensión) y que el archivo esté en assets/images.',
+        ),
+      );
+    }
+
+    return Container(
+      height: 180,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(8),
+      child: content,
+    );
+  }
+}
+
+class _PreviewMessage extends StatelessWidget {
+  const _PreviewMessage({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40, color: AppColors.navy),
+            const SizedBox(height: 8),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.navy, fontSize: 13),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
