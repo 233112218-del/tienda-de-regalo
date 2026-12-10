@@ -17,8 +17,9 @@ class PolkaDotBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // Fondo crema liso: ya no se dibujan puntos para no competir con
+        // las fotos de los productos.
         const ColoredBox(color: AppColors.beige),
-        const CustomPaint(painter: _PolkaDotPainter()),
         if (showBottomGradient)
           const Align(
             alignment: Alignment.bottomCenter,
@@ -40,22 +41,4 @@ class PolkaDotBackground extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PolkaDotPainter extends CustomPainter {
-  const _PolkaDotPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = AppColors.blue.withValues(alpha: 0.28);
-    const spacing = 34.0;
-    for (double y = 16; y < size.height; y += spacing) {
-      for (double x = 16; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 2.2, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

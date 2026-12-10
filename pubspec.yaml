@@ -40,6 +40,7 @@ dependencies:
   cloud_firestore: ^7.2.0
   firebase_storage: ^14.1.0
   image_picker: ^1.2.4
+  google_fonts: ^6.2.1 # Tipografías Playfair Display y Nunito Sans
 
 dev_dependencies:
   flutter_test:

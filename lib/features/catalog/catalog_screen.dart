@@ -338,13 +338,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
+                    Text(
                       'Explora por categoría',
-                      style: TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppFonts.title(size: 22),
                     ),
                     const SizedBox(width: 10),
                     if (snapshot.hasData)
@@ -432,11 +428,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                 child: Text(
                   _selectedCategory ?? 'Detalles para regalar',
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: AppFonts.title(size: 22),
                 ),
               ),
             ],
@@ -510,8 +502,11 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.lightBlue,
-      borderRadius: BorderRadius.circular(26),
+      color: AppColors.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
@@ -522,13 +517,14 @@ class _ProductCard extends StatelessWidget {
                   builder: (_) => ProductDetailScreen(product: product),
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Center(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // La foto ocupa todo el ancho de la tarjeta, sin marco.
+                  Expanded(
+                    child: ColoredBox(
+                      color: Colors.white,
+                      child: SizedBox.expand(
                         child: ProductArtwork(
                           product: product,
                           icon: product.category == 'Ramos'
@@ -537,22 +533,25 @@ class _ProductCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     Text(
                       product.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppFonts.title(size: 16, color: AppColors.ink),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       '\$${product.price.toStringAsFixed(2)}',
                       style: const TextStyle(
-                        color: AppColors.ink,
-                        fontWeight: FontWeight.w600,
+                        color: AppColors.goldInk,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
@@ -573,8 +572,10 @@ class _ProductCard extends StatelessWidget {
                             : FontWeight.normal,
                       ),
                     ),
-                  ],
-                ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
