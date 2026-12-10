@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Reglas de Firebase Storage para las fotos de productos.
+// - Cualquiera puede VER las imágenes (el catálogo es público).
+// - Solo un administrador puede SUBIR o BORRAR, y solo imágenes de
+//   menos de 5 MB.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    match /products/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+                            && request.resource.size < 5 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+  }
+}

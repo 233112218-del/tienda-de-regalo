@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -7,6 +8,7 @@ import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
+import '../../repositories/image_storage_repository.dart';
 import '../../repositories/order_repository.dart';
 import '../../repositories/product_repository.dart';
 import '../auth/auth_provider.dart';
@@ -581,6 +583,44 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   late String category;
   late bool active;
 
+  final _imageStorage = ImageStorageRepository();
+  bool _uploading = false;
+
+  /// Abre la galería (o el explorador de archivos en Windows y web),
+  /// sube la foto elegida a Firebase Storage y pone su URL en el campo.
+  Future<void> _pickAndUploadImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+    if (picked == null) return; // El admin canceló.
+
+    setState(() => _uploading = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final url = await _imageStorage.uploadProductImage(
+        bytes,
+        fileName: picked.name,
+        contentType: picked.mimeType,
+      );
+      if (!mounted) return;
+      imageCtrl.text = url; // La vista previa se actualiza sola.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Imagen subida. Revisa la vista previa.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo subir la imagen. ${friendlyError(error)}'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -703,6 +743,23 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
                       'Ej. assets/images/ramo.jpg o https://sitio.com/foto.jpg',
                 ),
               ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _uploading ? null : _pickAndUploadImage,
+                  icon: _uploading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cloud_upload_outlined),
+                  label: Text(
+                    _uploading ? 'Subiendo imagen…' : 'Elegir foto y subir',
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               // Vista previa en vivo: se actualiza mientras el admin escribe.
               ValueListenableBuilder<TextEditingValue>(
@@ -727,7 +784,11 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
           child: const Text('Cancelar'),
         ),
         ElevatedButton(
-          onPressed: () {
+          // Mientras se sube la foto no se puede guardar, para no guardar
+          // el producto sin su URL.
+          onPressed: _uploading
+              ? null
+              : () {
             if (!formKey.currentState!.validate()) return;
             Navigator.of(context).pop(
               Product(
@@ -767,6 +828,7 @@ class _ImagePreview extends StatelessWidget {
       content = Image.network(
         path,
         fit: BoxFit.contain,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         loadingBuilder: (context, child, progress) => progress == null
             ? child
             : const Center(child: CircularProgressIndicator()),

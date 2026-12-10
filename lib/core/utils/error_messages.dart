@@ -10,8 +10,15 @@ String friendlyError(Object error) {
 
   if (error is FirebaseException) {
     return switch (error.code) {
-      'permission-denied' =>
+      'permission-denied' ||
+      'unauthorized' =>
         'No tienes permiso para realizar esta acción.',
+      'bucket-not-found' ||
+      'project-not-found' =>
+        'Firebase Storage no está activado en el proyecto.',
+      'quota-exceeded' =>
+        'Se alcanzó el límite de almacenamiento de Firebase.',
+      'canceled' => 'Se canceló la subida de la imagen.',
       'unavailable' ||
       'network-request-failed' ||
       'deadline-exceeded' =>

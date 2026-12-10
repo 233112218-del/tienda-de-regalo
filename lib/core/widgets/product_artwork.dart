@@ -21,6 +21,9 @@ class ProductArtwork extends StatelessWidget {
       return Image.network(
         image,
         fit: BoxFit.contain,
+        // En la versión web, si el servidor de imágenes no permite leer la
+        // foto directamente (CORS), la muestra con una etiqueta <img>.
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         errorBuilder: _errorBuilder,
       );
     }
