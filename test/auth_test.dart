@@ -9,6 +9,7 @@ import 'package:tienda_regalos/main.dart';
 import 'package:tienda_regalos/models/app_user.dart';
 import 'package:tienda_regalos/models/order_model.dart';
 import 'package:tienda_regalos/repositories/auth_repository.dart';
+import 'package:tienda_regalos/repositories/category_repository.dart';
 import 'package:tienda_regalos/repositories/order_repository.dart';
 import 'package:tienda_regalos/repositories/product_repository.dart';
 
@@ -117,6 +118,7 @@ Widget _buildTestApp(AuthRepository authRepository) {
       authRepository: authRepository,
       productRepository: ProductRepository(useLocalCatalog: true),
       orderRepository: _StubOrderRepository(),
+      categoryRepository: CategoryRepository(useDefaultsOnly: true),
     ),
   );
 }

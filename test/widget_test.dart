@@ -11,6 +11,7 @@ import 'package:tienda_regalos/main.dart';
 import 'package:tienda_regalos/models/app_user.dart';
 import 'package:tienda_regalos/models/order_model.dart';
 import 'package:tienda_regalos/repositories/auth_repository.dart';
+import 'package:tienda_regalos/repositories/category_repository.dart';
 import 'package:tienda_regalos/repositories/order_repository.dart';
 import 'package:tienda_regalos/repositories/product_repository.dart';
 
@@ -142,6 +143,7 @@ void main() {
           authRepository: _FakeAuthRepository(),
           productRepository: _LocalProductRepository(),
           orderRepository: orderRepository,
+          categoryRepository: CategoryRepository(useDefaultsOnly: true),
         ),
       ),
     );
@@ -209,6 +211,9 @@ void main() {
         providers: [
           ChangeNotifierProvider<CartProvider>.value(value: cart),
           Provider<OrderRepository>.value(value: _FailingOrderRepository()),
+          Provider<CategoryRepository>.value(
+            value: CategoryRepository(useDefaultsOnly: true),
+          ),
         ],
         child: const MaterialApp(home: CartScreen()),
       ),
@@ -246,6 +251,9 @@ void main() {
           ChangeNotifierProvider<CartProvider>.value(value: cart),
           Provider<ProductRepository>.value(value: productRepo),
           Provider<OrderRepository>.value(value: _TestOrderRepository()),
+          Provider<CategoryRepository>.value(
+            value: CategoryRepository(useDefaultsOnly: true),
+          ),
         ],
         child: const MaterialApp(home: CartScreen()),
       ),

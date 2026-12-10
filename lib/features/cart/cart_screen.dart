@@ -7,7 +7,9 @@ import '../../core/utils/error_messages.dart';
 import '../../core/widgets/error_view.dart';
 import '../../core/widgets/product_artwork.dart';
 import '../../models/app_user.dart';
+import '../../models/category_model.dart';
 import '../../models/product_model.dart';
+import '../../repositories/category_repository.dart';
 import '../../repositories/order_repository.dart';
 import '../../repositories/product_repository.dart';
 import '../auth/auth_provider.dart';
@@ -403,9 +405,8 @@ class _AddProductSheet extends StatefulWidget {
 }
 
 class _AddProductSheetState extends State<_AddProductSheet> {
-  static const _categories = ['Todos', 'Ramos', 'Carteras', 'Bolsos', 'Ropa'];
-
   late Stream<List<Product>> _productsStream;
+  late Stream<List<ProductCategory>> _categoriesStream;
   final _searchController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _recipientController = TextEditingController();
@@ -419,6 +420,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
   void initState() {
     super.initState();
     _productsStream = widget.productRepository.watchProducts();
+    _categoriesStream = context.read<CategoryRepository>().watchCategories();
   }
 
   @override
@@ -541,13 +543,21 @@ class _AddProductSheetState extends State<_AddProductSheet> {
         ),
         SizedBox(
           height: 44,
-          child: ListView.separated(
+          child: StreamBuilder<List<ProductCategory>>(
+            stream: _categoriesStream,
+            builder: (context, categoriesSnapshot) {
+              final categories = [
+                'Todos',
+                ...(categoriesSnapshot.data ?? ProductCategory.defaults)
+                    .map((category) => category.name),
+              ];
+              return ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
-            itemCount: _categories.length,
+            itemCount: categories.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
-              final category = _categories[index];
+              final category = categories[index];
               final selected = category == _selectedCategory;
               return ChoiceChip(
                 label: Text(category),
@@ -558,6 +568,8 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                   fontWeight: FontWeight.w600,
                 ),
                 onSelected: (_) => setState(() => _selectedCategory = category),
+              );
+            },
               );
             },
           ),

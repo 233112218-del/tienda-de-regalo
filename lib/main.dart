@@ -9,6 +9,7 @@ import 'features/favorites/favorites_provider.dart';
 import 'features/splash/splash_screen.dart';
 import 'firebase_options.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/category_repository.dart';
 import 'repositories/favorites_repository.dart';
 import 'repositories/order_repository.dart';
 import 'repositories/product_repository.dart';
@@ -38,11 +39,13 @@ class TiendaRegalosApp extends StatelessWidget {
     this.authRepository,
     this.productRepository,
     this.orderRepository,
+    this.categoryRepository,
   });
 
   final AuthRepository? authRepository;
   final ProductRepository? productRepository;
   final OrderRepository? orderRepository;
+  final CategoryRepository? categoryRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,9 @@ class TiendaRegalosApp extends StatelessWidget {
         ),
         Provider<OrderRepository>.value(
           value: orderRepository ?? FirestoreOrderRepository(),
+        ),
+        Provider<CategoryRepository>.value(
+          value: categoryRepository ?? CategoryRepository(),
         ),
       ],
       child: MaterialApp(

@@ -6,8 +6,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
+import '../../models/category_model.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
+import '../../repositories/category_repository.dart';
 import '../../repositories/image_storage_repository.dart';
 import '../../repositories/order_repository.dart';
 import '../../repositories/product_repository.dart';
@@ -21,7 +23,16 @@ class AdminPanelScreen extends StatefulWidget {
 }
 
 class _AdminPanelScreenState extends State<AdminPanelScreen> {
-  static const _categories = ['Ramos', 'Carteras', 'Bolsos', 'Ropa'];
+  // Nombres de las categorías actuales; se actualizan desde Firestore.
+  List<String> _categories =
+      ProductCategory.defaults.map((category) => category.name).toList();
+  Stream<List<ProductCategory>>? _categoriesStream;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _categoriesStream ??= context.read<CategoryRepository>().watchCategories();
+  }
 
   Future<void> _openProductDialog([Product? existing]) async {
     // El formulario vive en su propio widget (_ProductFormDialog), que
@@ -102,8 +113,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       );
     }
 
+    return StreamBuilder<List<ProductCategory>>(
+      stream: _categoriesStream,
+      builder: (context, categoriesSnapshot) {
+    final categoryList = categoriesSnapshot.data ?? ProductCategory.defaults;
+    _categories = categoryList.map((category) => category.name).toList();
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Panel de administrador'),
@@ -114,6 +130,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             tabs: [
               Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Productos'),
               Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Pedidos'),
+              Tab(icon: Icon(Icons.category_outlined), text: 'Categorías'),
             ],
           ),
         ),
@@ -154,6 +171,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   }
                 },
               ),
+              _CategoriesTab(categories: categoryList),
             ],
           ),
         ),
@@ -170,6 +188,253 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           ),
         ),
       ),
+    );
+      },
+    );
+  }
+}
+
+/// Pestaña donde el administrador crea y borra categorías.
+class _CategoriesTab extends StatefulWidget {
+  const _CategoriesTab({required this.categories});
+
+  final List<ProductCategory> categories;
+
+  @override
+  State<_CategoriesTab> createState() => _CategoriesTabState();
+}
+
+class _CategoriesTabState extends State<_CategoriesTab> {
+  late final Stream<List<Product>> _productsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    // Para contar cuántos productos tiene cada categoría.
+    _productsStream = context.read<ProductRepository>().watchAllProducts();
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _addCategory() async {
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _NewCategoryDialog(
+        existingNames: widget.categories.map((c) => c.name).toList(),
+      ),
+    );
+    if (result == null || !mounted) return;
+    final (name, iconKey) = result;
+    try {
+      await context.read<CategoryRepository>().addCategory(
+        name: name,
+        iconKey: iconKey,
+      );
+      if (mounted) _showSnackBar('Categoría "$name" creada.');
+    } catch (error) {
+      if (mounted) {
+        _showSnackBar('No se pudo crear la categoría. ${friendlyError(error)}');
+      }
+    }
+  }
+
+  Future<void> _deleteCategory(ProductCategory category) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar categoría'),
+        content: Text('¿Seguro que quieres eliminar "${category.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await context.read<CategoryRepository>().deleteCategory(category.id);
+      if (mounted) _showSnackBar('Categoría eliminada.');
+    } catch (error) {
+      if (mounted) {
+        _showSnackBar('No se pudo eliminar la categoría. ${friendlyError(error)}');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Product>>(
+      stream: _productsStream,
+      builder: (context, snapshot) {
+        final counts = <String, int>{};
+        for (final product in snapshot.data ?? const <Product>[]) {
+          counts[product.category] = (counts[product.category] ?? 0) + 1;
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${widget.categories.length} categorías',
+                    style: AppFonts.title(size: 20),
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: _addCategory,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Nueva categoría'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final category in widget.categories)
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.lightBlue,
+                    child: Icon(category.icon, color: AppColors.navy),
+                  ),
+                  title: Text(
+                    category.name,
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text('${counts[category.name] ?? 0} productos'),
+                  // Solo se puede borrar una categoría vacía, para no dejar
+                  // productos sin categoría.
+                  trailing: (counts[category.name] ?? 0) > 0
+                      ? const Tooltip(
+                          message: 'Tiene productos: muévelos antes de borrarla',
+                          child: Icon(Icons.lock_outline, color: Colors.grey),
+                        )
+                      : IconButton(
+                          tooltip: 'Eliminar categoría',
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.redAccent,
+                          ),
+                          onPressed: () => _deleteCategory(category),
+                        ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Diálogo para crear una categoría: nombre + ícono.
+class _NewCategoryDialog extends StatefulWidget {
+  const _NewCategoryDialog({required this.existingNames});
+
+  final List<String> existingNames;
+
+  @override
+  State<_NewCategoryDialog> createState() => _NewCategoryDialogState();
+}
+
+class _NewCategoryDialogState extends State<_NewCategoryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  String _iconKey = 'regalo';
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _validateName(String? value) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'Escribe el nombre de la categoría.';
+    if (name.length > 20) return 'Máximo 20 caracteres.';
+    final exists = widget.existingNames.any(
+      (existing) => existing.toLowerCase() == name.toLowerCase(),
+    );
+    if (exists) return 'Ya existe una categoría con ese nombre.';
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nueva categoría'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                controller: _nameCtrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre',
+                  hintText: 'Ej. Peluches',
+                ),
+                validator: _validateName,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Ícono',
+                style: TextStyle(
+                  color: AppColors.navy,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final entry in ProductCategory.iconOptions.entries)
+                    ChoiceChip(
+                      label: Icon(
+                        entry.value,
+                        color: _iconKey == entry.key
+                            ? Colors.white
+                            : AppColors.navy,
+                      ),
+                      selected: _iconKey == entry.key,
+                      selectedColor: AppColors.navy,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _iconKey = entry.key),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop((_nameCtrl.text.trim(), _iconKey));
+          },
+          child: const Text('Crear'),
+        ),
+      ],
     );
   }
 }

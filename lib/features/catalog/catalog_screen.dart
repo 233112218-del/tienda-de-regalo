@@ -6,7 +6,9 @@ import '../../core/widgets/error_view.dart';
 import '../../core/widgets/polka_dot_background.dart';
 import '../../core/widgets/product_artwork.dart';
 import '../../features/cart/cart_provider.dart';
+import '../../models/category_model.dart';
 import '../../models/product_model.dart';
+import '../../repositories/category_repository.dart';
 import '../../repositories/product_repository.dart';
 import '../admin/admin_panel_screen.dart';
 import '../auth/auth_provider.dart';
@@ -24,13 +26,8 @@ class CatalogScreen extends StatefulWidget {
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
-  static const _categories = ['Ramos', 'Carteras', 'Bolsos', 'Ropa'];
-  static const _categoryIcons = [
-    Icons.local_florist_outlined,
-    Icons.account_balance_wallet_outlined,
-    Icons.shopping_bag_outlined,
-    Icons.checkroom_outlined,
-  ];
+  // Las categorías vienen de Firestore (las crea el administrador).
+  Stream<List<ProductCategory>>? _categoriesStream;
 
   final _searchController = TextEditingController();
   Stream<List<Product>>? _productsStream;
@@ -78,6 +75,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _productsStream ??= context.read<ProductRepository>().watchProducts();
+    _categoriesStream ??= context.read<CategoryRepository>().watchCategories();
   }
 
   void _retryProducts() {
@@ -361,13 +359,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
               SizedBox(
                 height: 130,
-                child: ListView.separated(
+                child: StreamBuilder<List<ProductCategory>>(
+                  stream: _categoriesStream,
+                  builder: (context, categoriesSnapshot) {
+                    final categories =
+                        categoriesSnapshot.data ?? ProductCategory.defaults;
+                    return ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
-                  itemCount: _categories.length,
+                  itemCount: categories.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 16),
                   itemBuilder: (context, index) {
-                    final category = _categories[index];
+                    final category = categories[index].name;
                     final selected = category == _selectedCategory;
                     return SizedBox(
                       width: 76,
@@ -390,7 +393,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                     ? AppColors.navy
                                     : Colors.white,
                                 child: Icon(
-                                  _categoryIcons[index],
+                                  categories[index].icon,
                                   color:
                                       selected ? Colors.white : AppColors.blue,
                                   size: 28,
@@ -420,6 +423,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ],
                         ),
                       ),
+                    );
+                  },
                     );
                   },
                 ),
