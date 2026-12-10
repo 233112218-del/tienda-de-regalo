@@ -199,13 +199,13 @@ class ProductRepository {
       imageAsset: 'assets/images/bufanda_larga.jpg',
     ),
     Product(
-    id: 'ramo-lilis-blancas',
-    name: 'Ramo de Lilis Blancas',
-    category: 'Ramos',
-    description:
-        'Elegante ramo de lilis blancas acompañadas de nube y follaje verde, envuelto en papel color vino con listón de satín. Ideal para expresar cariño, admiración o felicitar en una ocasión especial.',
-    price: 650,
-    imageAsset: 'assets/images/ramo-6liliums.jpg',
-  ),
+      id: 'ramo-lilis-blancas',
+      name: 'Ramo de Lilis Blancas',
+      category: 'Ramos',
+      description:
+          'Elegante ramo de lilis blancas acompañadas de nube y follaje verde, envuelto en papel color vino con listón de satín. Ideal para expresar cariño, admiración o felicitar en una ocasión especial.',
+      price: 650,
+      imageAsset: 'assets/images/ramo-6liliums.jpg',
+    ),
   ];
 }
